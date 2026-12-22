@@ -41,7 +41,7 @@ justifies it. The one planned exception is the STARS connector
 | `internal/identity` | Users, role assignments, sessions, sign-in (OIDC), the break-glass administrator and its passkeys | Built |
 | `internal/audit` | The append-only audit trail of security events | Built |
 | `internal/students` | Student records | Placeholder |
-| `internal/catalogue` | Qualifications, units of competency and courses | Placeholder |
+| `internal/catalogue` | Training products the RTO offers: qualifications, units of competency and skill sets, and which units make up each (ADR 0009) | Built |
 | `internal/enrolments` | Enrolments of students in qualifications and units | Placeholder |
 | `internal/platform` | Shared infrastructure, with no business rules: config, logging, database, HTTP server, page layout, migrations, outbox, test helpers | Built |
 

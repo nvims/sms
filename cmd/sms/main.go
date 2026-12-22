@@ -31,8 +31,12 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/nvims/sms/api"
 	"github.com/nvims/sms/internal/audit"
+	"github.com/nvims/sms/internal/catalogue"
 	"github.com/nvims/sms/internal/identity"
 	"github.com/nvims/sms/internal/platform/config"
 	"github.com/nvims/sms/internal/platform/database"
@@ -171,6 +175,7 @@ func runMigrate(ctx context.Context, cfg config.Config, log *slog.Logger) error 
 // they can open (ADR 0007).
 var siteNav = []web.NavItem{
 	{Label: "Home", Href: "/", Permission: api.PermissionPublic},
+	{Label: "Catalogue", Href: "/catalogue", Permission: catalogue.PermRead},
 }
 
 // newRenderer builds the shared page layout.
@@ -181,6 +186,22 @@ func newRenderer(cfg config.Config) *web.Renderer {
 	}
 
 	return web.MustNew(opts)
+}
+
+// newCatalogue builds the catalogue module. Who is signed in comes from the
+// identity module's public interface, passed in so the catalogue does not
+// import identity.
+func newCatalogue(pool *pgxpool.Pool, auditor catalogue.Auditor, log *slog.Logger, pages *web.Renderer) *catalogue.Service {
+	return catalogue.New(pool, auditor, log, catalogue.Options{Pages: pages, Viewer: identity.Viewer, Actor: actorID})
+}
+
+// actorID is the signed-in user's ID, or uuid.Nil.
+func actorID(ctx context.Context) uuid.UUID {
+	if p, ok := identity.PrincipalFrom(ctx); ok {
+		return p.UserID
+	}
+
+	return uuid.Nil
 }
 
 // identityOptions maps the configuration onto the identity service.
@@ -232,7 +253,8 @@ func runServe(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 			"so every client behind the reverse proxy shares one limit")
 	}
 
-	handler, err := newHandler(pool, ids, iopts.Pages, auditor, newLimits(cfg.TrustedProxies), log)
+	handler, err := newHandler(pool, ids, newCatalogue(pool, auditor, log, iopts.Pages), iopts.Pages, auditor,
+		newLimits(cfg.TrustedProxies), log)
 	if err != nil {
 		return err
 	}
@@ -414,8 +436,13 @@ func behindProxy(publicURL string) bool {
 type server struct {
 	*health.Handler
 	*identity.Service
+	*catalogueService
 	*web.Renderer // the shared page assets
 }
+
+// catalogueService names the embedded catalogue field, which would
+// otherwise clash with identity's (both types are called Service).
+type catalogueService = catalogue.Service
 
 var _ api.StrictServerInterface = server{}
 
@@ -423,7 +450,7 @@ var _ api.StrictServerInterface = server{}
 // access log, panic recovery, cross-origin (CSRF) protection, request body
 // cap, session lookup, then the routes generated from the OpenAPI contract
 // with the rate limit and the permission check on every operation.
-func newHandler(db health.Pinger, ids *identity.Service, pages *web.Renderer, auditor identity.Auditor, lim limits, log *slog.Logger) (http.Handler, error) {
+func newHandler(db health.Pinger, ids *identity.Service, cat *catalogue.Service, pages *web.Renderer, auditor identity.Auditor, lim limits, log *slog.Logger) (http.Handler, error) {
 	perms, err := api.Permissions()
 	if err != nil {
 		return nil, fmt.Errorf("read permissions from the OpenAPI contract: %w", err)
@@ -441,7 +468,7 @@ func newHandler(db health.Pinger, ids *identity.Service, pages *web.Renderer, au
 	}
 
 	strict := api.NewStrictHandlerWithOptions(
-		server{Handler: health.New(db, log), Service: ids, Renderer: pages},
+		server{Handler: health.New(db, log), Service: ids, catalogueService: cat, Renderer: pages},
 		// The last runs first: the rate limit, then the permission check.
 		[]api.StrictMiddlewareFunc{
 			identity.Authorize(perms, auditor),

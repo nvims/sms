@@ -1,0 +1,26 @@
+{{define "main"}}
+<div class="narrow">
+<h1>Change {{.Product.Code}}</h1>
+{{template "error-summary" .Errors}}
+<dl class="facts">
+<dt>Code</dt><dd>{{.Product.Code}}</dd>
+<dt>Kind</dt><dd>{{.Product.Kind.Label}}</dd>
+</dl>
+<p class="muted">The code and kind cannot change. A different code is a different training product.</p>
+<form method="post" action="/catalogue/{{.Product.ID}}/edit" novalidate>
+<div class="field">
+<label for="title">Title</label>
+{{- with .Errors.title}}<span class="error" id="title-error">{{.}}</span>{{end}}
+<input type="text" id="title" name="title" value="{{.Title}}" maxlength="200"{{if .Errors.title}} aria-invalid="true" aria-describedby="title-error"{{end}}>
+</div>
+<div class="field">
+<label class="choice"><input type="checkbox" id="active" name="active" value="on"{{if .Active}} checked{{end}}> Offered by this RTO</label>
+<span class="hint">Untick when the RTO stops offering it. It stays in the catalogue, because enrolments and reports refer to it.</span>
+</div>
+<div class="actions">
+<button type="submit" class="primary">Save</button>
+<a href="/catalogue/{{.Product.ID}}">Cancel</a>
+</div>
+</form>
+</div>
+{{end}}

@@ -1,0 +1,47 @@
+{{define "main"}}
+<h1>Catalogue</h1>
+<p class="muted">Qualifications, units of competency and skill sets this RTO offers.</p>
+{{- if .CanManage}}
+<p><a class="button primary" href="/catalogue/new">Add a training product</a></p>
+{{- end}}
+
+<form method="get" action="/catalogue" class="toolbar" role="search" aria-label="Search the catalogue">
+<div class="field">
+<label for="q">Code or title</label>
+{{- with .Errors.q}}<span class="error" id="q-error">{{.}}</span>{{end}}
+<input type="search" id="q" name="q" value="{{.Query}}" maxlength="100"{{if .Errors.q}} aria-invalid="true" aria-describedby="q-error"{{end}}>
+</div>
+<div class="field">
+<label for="kind">Kind</label>
+<select id="kind" name="kind">
+<option value="">Any</option>
+{{- range .Kinds}}
+<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
+{{- end}}
+</select>
+</div>
+<label class="choice"><input type="checkbox" name="include_inactive" value="true"{{if .IncludeInactive}} checked{{end}}> Include ones no longer offered</label>
+<button type="submit">Search</button>
+</form>
+
+{{- if .Products}}
+<div class="table-wrap">
+<table>
+<caption>{{len .Products}} training product{{if ne (len .Products) 1}}s{{end}}{{if .Truncated}} (the first {{len .Products}}; narrow the search to see the rest){{end}}</caption>
+<thead><tr><th scope="col">Code</th><th scope="col">Title</th><th scope="col">Kind</th><th scope="col">Offered</th></tr></thead>
+<tbody>
+{{- range .Products}}
+<tr>
+<td><a href="/catalogue/{{.ID}}">{{.Code}}</a></td>
+<td>{{.Title}}</td>
+<td>{{.Kind.Label}}</td>
+<td>{{if .Active}}Yes{{else}}No{{end}}</td>
+</tr>
+{{- end}}
+</tbody>
+</table>
+</div>
+{{- else}}
+<p class="notice">No training products match.{{if .CanManage}} <a href="/catalogue/new">Add one</a>.{{end}}</p>
+{{- end}}
+{{end}}

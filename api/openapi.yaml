@@ -381,7 +381,343 @@ paths:
               schema:
                 $ref: "#/components/schemas/Me"
 
+  # Catalogue (ADR 0009): qualifications, units of competency and skill sets
+  # the RTO offers, entered by staff. JSON for scripts, then the pages.
+  /api/catalogue/products:
+    get:
+      operationId: listCatalogueProducts
+      summary: List training products
+      description: Ordered by code. At most 500; `truncated` says if more matched.
+      x-permission: catalogue:read
+      security:
+        - session: []
+      parameters:
+        - $ref: "#/components/parameters/CatalogueKind"
+        - $ref: "#/components/parameters/CatalogueQuery"
+        - $ref: "#/components/parameters/CatalogueIncludeInactive"
+      responses:
+        "200":
+          description: The matching products.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogueProductList" }
+        "422":
+          description: The filter is invalid.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
+    post:
+      operationId: createCatalogueProduct
+      summary: Add a training product
+      x-permission: catalogue:manage
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CatalogueNewProduct" }
+      responses:
+        "201":
+          description: Added.
+          headers:
+            Location:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogueProduct" }
+        "409":
+          description: A product with this code already exists.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: The product is invalid.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
+
+  /api/catalogue/products/{id}:
+    parameters:
+      - $ref: "#/components/parameters/CatalogueProductID"
+    get:
+      operationId: getCatalogueProduct
+      summary: A training product with its units
+      description: Recorded in the audit trail as a record view.
+      x-permission: catalogue:read
+      security:
+        - session: []
+      responses:
+        "200":
+          description: The product.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogueProductDetail" }
+        "404":
+          description: No such product.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    patch:
+      operationId: updateCatalogueProduct
+      summary: Change a training product's title or whether it is offered
+      description: The code and kind never change.
+      x-permission: catalogue:manage
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CatalogueProductChanges" }
+      responses:
+        "200":
+          description: The product as it now is.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogueProduct" }
+        "404":
+          description: No such product.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: The changes are invalid.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
+
+  /api/catalogue/products/{id}/units/{unitId}:
+    parameters:
+      - $ref: "#/components/parameters/CatalogueProductID"
+      - $ref: "#/components/parameters/CatalogueUnitID"
+    put:
+      operationId: putCatalogueProductUnit
+      summary: Add a unit to a qualification or skill set, or change whether it is core
+      x-permission: catalogue:manage
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CatalogueUnitMembership" }
+      responses:
+        "204":
+          description: Done.
+        "404":
+          description: No such product.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: The unit does not fit (wrong kind, or elective in a skill set).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
+    delete:
+      operationId: deleteCatalogueProductUnit
+      summary: Take a unit out of a qualification or skill set
+      x-permission: catalogue:manage
+      security:
+        - session: []
+      responses:
+        "204":
+          description: Done.
+        "404":
+          description: No such product, or the unit is not part of it.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /catalogue:
+    get:
+      operationId: getCataloguePage
+      summary: Catalogue page
+      x-permission: catalogue:read
+      parameters:
+        - $ref: "#/components/parameters/CatalogueKind"
+        - $ref: "#/components/parameters/CatalogueQuery"
+        - $ref: "#/components/parameters/CatalogueIncludeInactive"
+      responses:
+        "200":
+          description: The list of products, with a search form.
+          content:
+            text/html:
+              schema: { type: string }
+
+  /catalogue/new:
+    get:
+      operationId: getCatalogueNewPage
+      summary: Form to add a training product
+      x-permission: catalogue:manage
+      responses:
+        "200":
+          description: The form.
+          content:
+            text/html:
+              schema: { type: string }
+    post:
+      operationId: postCatalogueNewPage
+      summary: Add a training product from the form
+      x-permission: catalogue:manage
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/CatalogueNewProductForm" }
+      responses:
+        "303":
+          description: Added; redirects to the product's page.
+          headers:
+            Location:
+              schema: { type: string }
+        "422":
+          description: The form again, with the problems marked.
+          content:
+            text/html:
+              schema: { type: string }
+
+  /catalogue/{id}:
+    parameters:
+      - $ref: "#/components/parameters/CatalogueProductID"
+    get:
+      operationId: getCatalogueProductPage
+      summary: A training product's page
+      description: Recorded in the audit trail as a record view.
+      x-permission: catalogue:read
+      responses:
+        "200":
+          description: The product, its units, and (for managers) forms to change them.
+          content:
+            text/html:
+              schema: { type: string }
+        "404":
+          description: No such product.
+          content:
+            text/html:
+              schema: { type: string }
+
+  /catalogue/{id}/edit:
+    parameters:
+      - $ref: "#/components/parameters/CatalogueProductID"
+    get:
+      operationId: getCatalogueEditPage
+      summary: Form to change a training product
+      x-permission: catalogue:manage
+      responses:
+        "200":
+          description: The form.
+          content:
+            text/html:
+              schema: { type: string }
+        "404":
+          description: No such product.
+          content:
+            text/html:
+              schema: { type: string }
+    post:
+      operationId: postCatalogueEditPage
+      summary: Change a training product from the form
+      x-permission: catalogue:manage
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/CatalogueEditForm" }
+      responses:
+        "303":
+          description: Saved; redirects to the product's page.
+          headers:
+            Location:
+              schema: { type: string }
+        "404":
+          description: No such product.
+          content:
+            text/html:
+              schema: { type: string }
+        "422":
+          description: The form again, with the problems marked.
+          content:
+            text/html:
+              schema: { type: string }
+
+  /catalogue/{id}/units:
+    parameters:
+      - $ref: "#/components/parameters/CatalogueProductID"
+    post:
+      operationId: postCatalogueUnitPage
+      summary: Add a unit, by code, to a qualification or skill set from the form
+      x-permission: catalogue:manage
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/CatalogueUnitForm" }
+      responses:
+        "303":
+          description: Added; redirects to the product's page.
+          headers:
+            Location:
+              schema: { type: string }
+        "404":
+          description: No such product.
+          content:
+            text/html:
+              schema: { type: string }
+        "422":
+          description: The product's page again, with the problem marked.
+          content:
+            text/html:
+              schema: { type: string }
+
+  /catalogue/{id}/units/{unitId}/remove:
+    parameters:
+      - $ref: "#/components/parameters/CatalogueProductID"
+      - $ref: "#/components/parameters/CatalogueUnitID"
+    post:
+      operationId: postCatalogueUnitRemovePage
+      summary: Take a unit out of a qualification or skill set from the form
+      x-permission: catalogue:manage
+      responses:
+        "303":
+          description: Removed; redirects to the product's page.
+          headers:
+            Location:
+              schema: { type: string }
+        "404":
+          description: No such product, or the unit is not part of it.
+          content:
+            text/html:
+              schema: { type: string }
+
 components:
+  parameters:
+    CatalogueProductID:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    CatalogueUnitID:
+      name: unitId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    CatalogueKind:
+      name: kind
+      in: query
+      schema: { $ref: "#/components/schemas/CatalogueKind" }
+    CatalogueQuery:
+      name: q
+      in: query
+      description: Part of a code or title, case ignored.
+      schema: { type: string, maxLength: 100 }
+    CatalogueIncludeInactive:
+      name: include_inactive
+      in: query
+      description: Also list products the RTO no longer offers.
+      schema: { type: boolean }
+
   responses:
     TooManyRequests:
       description: |
@@ -398,6 +734,125 @@ components:
       name: __Host-sms_session
 
   schemas:
+    ValidationError:
+      type: object
+      additionalProperties: false
+      required: [error, fields]
+      properties:
+        error: { type: string }
+        fields:
+          description: What is wrong, by field name.
+          type: object
+          additionalProperties: { type: string }
+
+    CatalogueKind:
+      type: string
+      enum: [qualification, unit, skill_set]
+
+    CatalogueProduct:
+      type: object
+      additionalProperties: false
+      required: [id, code, title, kind, active, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, pattern: "^[A-Z0-9]{3,12}$" }
+        title: { type: string, maxLength: 200 }
+        kind: { $ref: "#/components/schemas/CatalogueKind" }
+        active:
+          description: False once the RTO no longer offers it. Products are never deleted.
+          type: boolean
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    CatalogueMember:
+      type: object
+      additionalProperties: false
+      required: [product, core]
+      properties:
+        product: { $ref: "#/components/schemas/CatalogueProduct" }
+        core:
+          description: False for an elective unit of a qualification.
+          type: boolean
+
+    CatalogueProductDetail:
+      type: object
+      additionalProperties: false
+      required: [product, units, part_of]
+      properties:
+        product: { $ref: "#/components/schemas/CatalogueProduct" }
+        units:
+          description: For a qualification or skill set, its units. Empty for a unit.
+          type: array
+          items: { $ref: "#/components/schemas/CatalogueMember" }
+        part_of:
+          description: For a unit, the qualifications and skill sets that include it.
+          type: array
+          items: { $ref: "#/components/schemas/CatalogueMember" }
+
+    CatalogueProductList:
+      type: object
+      additionalProperties: false
+      required: [products, truncated]
+      properties:
+        products:
+          type: array
+          items: { $ref: "#/components/schemas/CatalogueProduct" }
+        truncated:
+          description: More products matched than were returned. Narrow the filter.
+          type: boolean
+
+    CatalogueNewProduct:
+      type: object
+      additionalProperties: false
+      required: [code, title, kind]
+      properties:
+        code: { type: string, maxLength: 32 }
+        title: { type: string, maxLength: 400 }
+        kind: { $ref: "#/components/schemas/CatalogueKind" }
+
+    CatalogueProductChanges:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title: { type: string, maxLength: 400 }
+        active: { type: boolean }
+
+    CatalogueUnitMembership:
+      type: object
+      additionalProperties: false
+      required: [core]
+      properties:
+        core: { type: boolean }
+
+    CatalogueNewProductForm:
+      type: object
+      required: [code, title, kind]
+      properties:
+        code: { type: string, maxLength: 32 }
+        title: { type: string, maxLength: 400 }
+        kind: { type: string, maxLength: 32 }
+
+    CatalogueEditForm:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, maxLength: 400 }
+        active:
+          description: Present (any value) when the checkbox is ticked.
+          type: string
+          maxLength: 8
+
+    CatalogueUnitForm:
+      type: object
+      required: [unit_code]
+      properties:
+        unit_code: { type: string, maxLength: 32 }
+        core:
+          description: "core or elective."
+          type: string
+          maxLength: 16
+
     Error:
       type: object
       additionalProperties: false

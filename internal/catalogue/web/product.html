@@ -1,0 +1,76 @@
+{{define "main"}}
+{{- $p := .Product}}
+<h1>{{$p.Code}} {{$p.Title}}</h1>
+<dl class="facts">
+<dt>Kind</dt><dd>{{$p.Kind.Label}}</dd>
+<dt>Offered</dt><dd>{{if $p.Active}}Yes{{else}}No longer offered{{end}}</dd>
+</dl>
+{{- if .CanManage}}
+<p><a class="button" href="/catalogue/{{$p.ID}}/edit">Change title or offered</a></p>
+{{- end}}
+
+{{- if $p.Kind.HasUnits}}
+<h2 id="units-heading">Units</h2>
+{{- if .Units}}
+<div class="table-wrap">
+<table aria-labelledby="units-heading">
+<thead><tr><th scope="col">Code</th><th scope="col">Title</th><th scope="col">Core or elective</th>{{if $.CanManage}}<th scope="col"><span class="muted">Action</span></th>{{end}}</tr></thead>
+<tbody>
+{{- range .Units}}
+<tr>
+<td><a href="/catalogue/{{.Product.ID}}">{{.Product.Code}}</a></td>
+<td>{{.Product.Title}}{{if not .Product.Active}} <span class="muted">(no longer offered)</span>{{end}}</td>
+<td>{{if .Core}}Core{{else}}Elective{{end}}</td>
+{{- if $.CanManage}}
+<td><form method="post" action="/catalogue/{{$p.ID}}/units/{{.Product.ID}}/remove"><button type="submit" class="quiet">Remove<span class="visually-hidden"> {{.Product.Code}}</span></button></form></td>
+{{- end}}
+</tr>
+{{- end}}
+</tbody>
+</table>
+</div>
+{{- else}}
+<p class="notice">No units yet.</p>
+{{- end}}
+
+{{- if .CanManage}}
+<h2>Add a unit</h2>
+{{template "error-summary" .Errors}}
+<form method="post" action="/catalogue/{{$p.ID}}/units" class="toolbar" novalidate>
+<div class="field">
+<label for="unit_code">Unit code</label>
+{{- with .Errors.unit_code}}<span class="error" id="unit_code-error">{{.}}</span>{{end}}
+<input type="text" id="unit_code" name="unit_code" value="{{.UnitCode}}" maxlength="12" autocomplete="off" spellcheck="false"{{if .Errors.unit_code}} aria-invalid="true" aria-describedby="unit_code-error"{{end}}>
+</div>
+{{- if eq $p.Kind "qualification"}}
+<div class="field">
+<label for="core">Core or elective</label>
+{{- with .Errors.core}}<span class="error" id="core-error">{{.}}</span>{{end}}
+<select id="core" name="core">
+<option value="core"{{if .Core}} selected{{end}}>Core</option>
+<option value="elective"{{if not .Core}} selected{{end}}>Elective</option>
+</select>
+</div>
+{{- else}}
+<input type="hidden" name="core" value="core">
+{{- end}}
+<button type="submit">Add unit</button>
+</form>
+<p class="muted">The unit must be in the catalogue first. Adding a unit that is already here changes whether it is core.</p>
+{{- end}}
+
+{{- else}}
+<h2>Part of</h2>
+{{- if .PartOf}}
+<ul>
+{{- range .PartOf}}
+<li><a href="/catalogue/{{.Product.ID}}">{{.Product.Code}} {{.Product.Title}}</a> ({{.Product.Kind.Label}}, {{if .Core}}core{{else}}elective{{end}})</li>
+{{- end}}
+</ul>
+{{- else}}
+<p class="notice">Not part of any qualification or skill set in the catalogue.</p>
+{{- end}}
+{{- end}}
+
+<p><a href="/catalogue">Back to the catalogue</a></p>
+{{end}}

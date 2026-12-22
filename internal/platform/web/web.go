@@ -67,8 +67,10 @@ func NewViewer(name string, has func(permission string) bool) *Viewer {
 	return &Viewer{Name: name, has: has}
 }
 
-// can reports whether the viewer may see something that needs permission.
-func (v *Viewer) can(permission string) bool {
+// Can reports whether the viewer may see something that needs permission.
+// A nil viewer (signed out) can see only public things. Like navigation, it
+// decides what a page shows, never what a route allows.
+func (v *Viewer) Can(permission string) bool {
 	switch permission {
 	case api.PermissionPublic:
 		return true
@@ -187,7 +189,7 @@ func (t *Template) Render(_ context.Context, status int, p Page) (Response, erro
 	v := view{Page: p, SignInURL: t.r.opts.SignInURL, SignOutURL: t.r.opts.SignOutURL}
 
 	for _, n := range t.r.opts.Nav {
-		if p.Viewer.can(n.Permission) {
+		if p.Viewer.Can(n.Permission) {
 			v.Nav = append(v.Nav, navLink{Label: n.Label, Href: n.Href, Current: n.Href == p.Path})
 		}
 	}

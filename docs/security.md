@@ -76,10 +76,12 @@ code.
 
 | Role | Permissions |
 | ---- | ----------- |
-| `administrator` | `identity:users:read`, `identity:roles:manage` |
+| `administrator` | `identity:users:read`, `identity:roles:manage`, `catalogue:read`, `catalogue:manage` |
+| `catalogue_manager` | `catalogue:read`, `catalogue:manage` |
 
 A role removed from the code but still assigned in the database grants
-nothing. New roles (for trainers, student services and compliance staff)
+nothing. A test in `cmd/sms` fails if a route or navigation link needs a
+permission that no role grants. New roles (for trainers, student services and compliance staff)
 arrive with the modules that need them.
 
 ## Routes
@@ -106,6 +108,12 @@ roles.
 | `POST /break-glass/login/options` | `public` | Start a passkey sign-in |
 | `POST /break-glass/login/finish` | `public` | Finish a passkey sign-in |
 | `GET /me` | `signed_in` | The signed-in user and their roles |
+| `GET /catalogue`, `GET /catalogue/{id}` | `catalogue:read` | Catalogue list and search, and a product's page |
+| `GET /api/catalogue/products`, `GET /api/catalogue/products/{id}` | `catalogue:read` | The same, as JSON |
+| `GET`/`POST /catalogue/new`, `GET`/`POST /catalogue/{id}/edit` | `catalogue:manage` | Add a product, or change its title or whether it is offered |
+| `POST /catalogue/{id}/units`, `POST /catalogue/{id}/units/{unitId}/remove` | `catalogue:manage` | Add or remove a unit of a qualification or skill set |
+| `POST /api/catalogue/products`, `PATCH /api/catalogue/products/{id}` | `catalogue:manage` | Add or change a product, as JSON |
+| `PUT`/`DELETE /api/catalogue/products/{id}/units/{unitId}` | `catalogue:manage` | Add, change or remove a unit, as JSON |
 
 Users and roles are managed only from the command line for now, which needs
 access to the server and its database settings. The administrator
@@ -185,7 +193,9 @@ details, cannot get in.
 | `permission.changed` | A role is granted or revoked | `role_granted`, `role_revoked` |
 | `record.created` | A passkey or an enrolment link is created, or a link or registration is refused | `break_glass_enrolment`, and for failures: `enrolment_link_invalid`, `passkey_ceremony_invalid`, `passkey_registration_failed` |
 | `record.deleted` | `breakglass reset` removes a passkey | `break_glass_reset` |
-| `record.viewed`, `record.changed` | Reserved for student and other records | — |
+| `record.created` (catalogue) | A training product is added | — (fields: `code`, `title`, `kind`) |
+| `record.changed` | A training product's title or offered flag changes, or a unit is added, changed or removed | `unit_added`, `unit_changed`, `unit_removed` (fields name what changed) |
+| `record.viewed` | A training product's page or JSON detail is shown | — (operation names the route) |
 | `stars.submitted` | Reserved for STARS submissions | — |
 
 The [audit package](../internal/audit/event.go) is the authority for these

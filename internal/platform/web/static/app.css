@@ -196,6 +196,89 @@ button.quiet { border-color: transparent; color: var(--muted); }
 
 button:disabled { opacity: 0.6; cursor: progress; }
 
+/* ---- Toolbars, tables and forms ---- */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.toolbar .field { margin: 0; flex: 1 1 12rem; }
+
+/* Wide tables scroll inside their own box on small screens. */
+.table-wrap { overflow-x: auto; }
+
+table { width: 100%; border-collapse: collapse; }
+
+caption { text-align: left; font-weight: 600; padding: 0.5rem 0; }
+
+th, td {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+th { font-weight: 600; }
+
+td form { margin: 0; }
+
+dl.facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
+
+dl.facts dt { font-weight: 600; }
+
+dl.facts dd { margin: 0; }
+
+.field { margin: 0 0 1rem; }
+
+.field label, .field legend { display: block; font-weight: 600; margin-bottom: 0.25rem; }
+
+.field .hint { display: block; color: var(--muted); margin-bottom: 0.25rem; }
+
+.field .error { display: block; font-weight: 600; margin-bottom: 0.25rem; }
+
+fieldset.field { border: 0; padding: 0; }
+
+input[type="text"], input[type="search"], select {
+  font: inherit;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+input[aria-invalid="true"], select[aria-invalid="true"] { border: 2px solid var(--error); }
+
+.choice { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; }
+
+.choice input { width: 1.25rem; height: 1.25rem; margin: 0; }
+
+.error-summary {
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--error);
+  border-radius: var(--radius);
+  margin-bottom: 1rem;
+}
+
+.error-summary h2 { margin-top: 0; font-size: 1.125rem; }
+
+/* Text for screen readers only, such as which row a button acts on. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+
 /* ---- Footer ---- */
 .site-footer {
   display: flex;
