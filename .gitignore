@@ -32,3 +32,6 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Personal Claude Code instructions (not shared)
+CLAUDE.local.md
