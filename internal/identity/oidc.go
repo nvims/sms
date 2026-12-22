@@ -196,7 +196,7 @@ func (s *Service) GetAuthCallback(ctx context.Context, req api.GetAuthCallbackRe
 		return nil, fmt.Errorf("record user: %w", err)
 	}
 
-	session, err := s.startSession(ctx, userID)
+	session, err := s.startSession(ctx, userID, s.opts.SessionTTL)
 	if err != nil {
 		return nil, err
 	}

@@ -129,6 +129,182 @@ paths:
             Set-Cookie:
               schema: { type: string }
 
+  # Break-glass administrator (ADR 0006): the one local account, for when
+  # the identity provider is unavailable. Signs in with a passkey only.
+  /break-glass:
+    get:
+      operationId: getBreakGlass
+      summary: Break-glass sign-in page
+      x-permission: public
+      responses:
+        "200":
+          description: The sign-in page. It uses the passkey script and the JSON endpoints below.
+          content:
+            text/html:
+              schema: { type: string }
+
+  /break-glass/enrol:
+    get:
+      operationId: getBreakGlassEnrol
+      summary: Passkey enrolment page
+      description: |
+        Opened from the one-time link printed by `sms breakglass enrol`.
+        The link's token is in the URL fragment, so it is never sent to the
+        server in the page request or logged.
+      x-permission: public
+      responses:
+        "200":
+          description: The enrolment page.
+          content:
+            text/html:
+              schema: { type: string }
+
+  /break-glass/assets/{name}:
+    get:
+      operationId: getBreakGlassAsset
+      summary: Script and style for the break-glass pages
+      x-permission: public
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string, enum: [passkey.js, passkey.css] }
+      responses:
+        "200":
+          description: The asset.
+          content:
+            text/javascript:
+              schema: { type: string }
+            text/css:
+              schema: { type: string }
+        "404":
+          description: No such asset.
+
+  /break-glass/enrol/options:
+    post:
+      operationId: postBreakGlassEnrolOptions
+      summary: Start registering a passkey
+      description: |
+        Checks the enrolment link's token (without using it up) and returns
+        the WebAuthn creation options. Sets the `__Host-sms_passkey` cookie
+        that ties the ceremony to this browser.
+      x-permission: public
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "200":
+          description: "PublicKeyCredentialCreationOptions, as {publicKey: {...}} with base64url binary fields."
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebAuthnOptions" }
+        "401":
+          description: The link is unknown, used or expired.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "503":
+          description: The break-glass administrator is not configured (SMS_PUBLIC_URL).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /break-glass/enrol/finish:
+    post:
+      operationId: postBreakGlassEnrolFinish
+      summary: Save the new passkey
+      description: Verifies the authenticator's response and saves the passkey. Uses up the enrolment link.
+      x-permission: public
+      parameters:
+        - { name: __Host-sms_passkey, in: cookie, schema: { type: string, maxLength: 256 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebAuthnCredential" }
+      responses:
+        "204":
+          description: The passkey is saved.
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+        "401":
+          description: Registration failed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "503":
+          description: The break-glass administrator is not configured.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /break-glass/login/options:
+    post:
+      operationId: postBreakGlassLoginOptions
+      summary: Start a break-glass sign-in
+      description: Returns the WebAuthn request options and sets the `__Host-sms_passkey` cookie.
+      x-permission: public
+      responses:
+        "200":
+          description: "PublicKeyCredentialRequestOptions, as {publicKey: {...}} with base64url binary fields."
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebAuthnOptions" }
+        "401":
+          description: No passkey is enrolled.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "503":
+          description: The break-glass administrator is not configured.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /break-glass/login/finish:
+    post:
+      operationId: postBreakGlassLoginFinish
+      summary: Finish a break-glass sign-in
+      description: Verifies the passkey's signature and starts a short session.
+      x-permission: public
+      parameters:
+        - { name: __Host-sms_passkey, in: cookie, schema: { type: string, maxLength: 256 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebAuthnCredential" }
+      responses:
+        "204":
+          description: Signed in. Sets the session cookie.
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+        "401":
+          description: Sign-in failed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "503":
+          description: The break-glass administrator is not configured.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
   /me:
     get:
       operationId: getMe
@@ -174,6 +350,28 @@ components:
         permissions:
           type: array
           items: { type: string }
+
+    WebAuthnOptions:
+      description: WebAuthn ceremony options, as produced by the server's WebAuthn library.
+      type: object
+      required: [publicKey]
+      properties:
+        publicKey: { type: object }
+
+    WebAuthnCredential:
+      description: |
+        The browser's PublicKeyCredential, serialised as JSON with base64url
+        binary fields (the shape of PublicKeyCredential.toJSON()). The server's
+        WebAuthn library parses and verifies the whole of it.
+      type: object
+      required: [id, type, response]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 2048 }
+        rawId: { type: string, maxLength: 2048 }
+        type: { type: string, enum: [public-key] }
+        authenticatorAttachment: { type: string, maxLength: 32 }
+        response: { type: object }
+        clientExtensionResults: { type: object }
 
     Health:
       type: object

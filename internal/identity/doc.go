@@ -9,7 +9,9 @@
 //     OpenAPI contract, and Authorize enforces it, denying by default.
 //   - Sessions are server-side in PostgreSQL; only a SHA-256 hash of each
 //     session token is stored (ADR 0005).
-//   - Sign-in, sign-out, refusals and role changes are audit events.
+//   - The break-glass administrator is the one local account: passkey only,
+//     enrolled by a one-time link from `sms breakglass enrol` (ADR 0006).
+//   - Sign-in, sign-out, refusals, role and passkey changes are audit events.
 //
 // Other modules may use only the exported API of this package. Its
 // subpackages are internal to the module and must not be imported from

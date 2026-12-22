@@ -12,6 +12,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"path"
@@ -40,6 +41,39 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for WebAuthnCredentialType.
+const (
+	PublicKey WebAuthnCredentialType = "public-key"
+)
+
+// Valid indicates whether the value is a known member of the WebAuthnCredentialType enum.
+func (e WebAuthnCredentialType) Valid() bool {
+	switch e {
+	case PublicKey:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetBreakGlassAssetParamsName.
+const (
+	PasskeyCss GetBreakGlassAssetParamsName = "passkey.css"
+	PasskeyJs  GetBreakGlassAssetParamsName = "passkey.js"
+)
+
+// Valid indicates whether the value is a known member of the GetBreakGlassAssetParamsName enum.
+func (e GetBreakGlassAssetParamsName) Valid() bool {
+	switch e {
+	case PasskeyCss:
+		return true
+	case PasskeyJs:
+		return true
+	default:
+		return false
+	}
+}
+
 // Error defines model for Error.
 type Error struct {
 	Error string `json:"error"`
@@ -62,6 +96,26 @@ type Me struct {
 	UserId      openapi_types.UUID `json:"user_id"`
 }
 
+// WebAuthnCredential The browser's PublicKeyCredential, serialised as JSON with base64url
+// binary fields (the shape of PublicKeyCredential.toJSON()). The server's
+// WebAuthn library parses and verifies the whole of it.
+type WebAuthnCredential struct {
+	AuthenticatorAttachment *string                `json:"authenticatorAttachment,omitempty"`
+	ClientExtensionResults  *map[string]any        `json:"clientExtensionResults,omitempty"`
+	Id                      string                 `json:"id"`
+	RawId                   *string                `json:"rawId,omitempty"`
+	Response                map[string]any         `json:"response"`
+	Type                    WebAuthnCredentialType `json:"type"`
+}
+
+// WebAuthnCredentialType defines model for WebAuthnCredential.Type.
+type WebAuthnCredentialType string
+
+// WebAuthnOptions WebAuthn ceremony options, as produced by the server's WebAuthn library.
+type WebAuthnOptions struct {
+	PublicKey map[string]any `json:"publicKey"`
+}
+
 // GetAuthCallbackParams defines parameters for GetAuthCallback.
 type GetAuthCallbackParams struct {
 	Code                             *string `form:"code,omitempty" json:"code,omitempty"`
@@ -75,6 +129,33 @@ type PostAuthLogoutParams struct {
 	UnderscoreUnderscoreHostSmsSession *string `form:"__Host-sms_session,omitempty" json:"__Host-sms_session,omitempty"`
 }
 
+// GetBreakGlassAssetParamsName defines parameters for GetBreakGlassAsset.
+type GetBreakGlassAssetParamsName string
+
+// PostBreakGlassEnrolFinishParams defines parameters for PostBreakGlassEnrolFinish.
+type PostBreakGlassEnrolFinishParams struct {
+	UnderscoreUnderscoreHostSmsPasskey *string `form:"__Host-sms_passkey,omitempty" json:"__Host-sms_passkey,omitempty"`
+}
+
+// PostBreakGlassEnrolOptionsJSONBody defines body for PostBreakGlassEnrolOptions for application/json ContentType.
+type PostBreakGlassEnrolOptionsJSONBody struct {
+	Token string `json:"token"`
+}
+
+// PostBreakGlassLoginFinishParams defines parameters for PostBreakGlassLoginFinish.
+type PostBreakGlassLoginFinishParams struct {
+	UnderscoreUnderscoreHostSmsPasskey *string `form:"__Host-sms_passkey,omitempty" json:"__Host-sms_passkey,omitempty"`
+}
+
+// PostBreakGlassEnrolFinishJSONRequestBody defines body for PostBreakGlassEnrolFinish for application/json ContentType.
+type PostBreakGlassEnrolFinishJSONRequestBody = WebAuthnCredential
+
+// PostBreakGlassEnrolOptionsJSONRequestBody defines body for PostBreakGlassEnrolOptions for application/json ContentType.
+type PostBreakGlassEnrolOptionsJSONRequestBody PostBreakGlassEnrolOptionsJSONBody
+
+// PostBreakGlassLoginFinishJSONRequestBody defines body for PostBreakGlassLoginFinish for application/json ContentType.
+type PostBreakGlassLoginFinishJSONRequestBody = WebAuthnCredential
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetAuthCallback Finish sign-in
@@ -86,6 +167,27 @@ type ServerInterface interface {
 	// PostAuthLogout Sign out
 	// (POST /auth/logout)
 	PostAuthLogout(w http.ResponseWriter, r *http.Request, params PostAuthLogoutParams)
+	// GetBreakGlass Break-glass sign-in page
+	// (GET /break-glass)
+	GetBreakGlass(w http.ResponseWriter, r *http.Request)
+	// GetBreakGlassAsset Script and style for the break-glass pages
+	// (GET /break-glass/assets/{name})
+	GetBreakGlassAsset(w http.ResponseWriter, r *http.Request, name GetBreakGlassAssetParamsName)
+	// GetBreakGlassEnrol Passkey enrolment page
+	// (GET /break-glass/enrol)
+	GetBreakGlassEnrol(w http.ResponseWriter, r *http.Request)
+	// PostBreakGlassEnrolFinish Save the new passkey
+	// (POST /break-glass/enrol/finish)
+	PostBreakGlassEnrolFinish(w http.ResponseWriter, r *http.Request, params PostBreakGlassEnrolFinishParams)
+	// PostBreakGlassEnrolOptions Start registering a passkey
+	// (POST /break-glass/enrol/options)
+	PostBreakGlassEnrolOptions(w http.ResponseWriter, r *http.Request)
+	// PostBreakGlassLoginFinish Finish a break-glass sign-in
+	// (POST /break-glass/login/finish)
+	PostBreakGlassLoginFinish(w http.ResponseWriter, r *http.Request, params PostBreakGlassLoginFinishParams)
+	// PostBreakGlassLoginOptions Start a break-glass sign-in
+	// (POST /break-glass/login/options)
+	PostBreakGlassLoginOptions(w http.ResponseWriter, r *http.Request)
 	// GetHealthz Liveness probe
 	// (GET /healthz)
 	GetHealthz(w http.ResponseWriter, r *http.Request)
@@ -220,6 +322,158 @@ func (siw *ServerInterfaceWrapper) PostAuthLogout(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PostAuthLogout(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBreakGlass operation middleware
+func (siw *ServerInterfaceWrapper) GetBreakGlass(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBreakGlass(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBreakGlassAsset operation middleware
+func (siw *ServerInterfaceWrapper) GetBreakGlassAsset(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name GetBreakGlassAssetParamsName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBreakGlassAsset(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBreakGlassEnrol operation middleware
+func (siw *ServerInterfaceWrapper) GetBreakGlassEnrol(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBreakGlassEnrol(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostBreakGlassEnrolFinish operation middleware
+func (siw *ServerInterfaceWrapper) PostBreakGlassEnrolFinish(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PostBreakGlassEnrolFinishParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("__Host-sms_passkey"); err == nil {
+			var value string
+			err = runtime.BindStyledParameterWithOptions("simple", "__Host-sms_passkey", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "__Host-sms_passkey", Err: err})
+				return
+			}
+			params.UnderscoreUnderscoreHostSmsPasskey = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostBreakGlassEnrolFinish(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostBreakGlassEnrolOptions operation middleware
+func (siw *ServerInterfaceWrapper) PostBreakGlassEnrolOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostBreakGlassEnrolOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostBreakGlassLoginFinish operation middleware
+func (siw *ServerInterfaceWrapper) PostBreakGlassLoginFinish(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PostBreakGlassLoginFinishParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("__Host-sms_passkey"); err == nil {
+			var value string
+			err = runtime.BindStyledParameterWithOptions("simple", "__Host-sms_passkey", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "__Host-sms_passkey", Err: err})
+				return
+			}
+			params.UnderscoreUnderscoreHostSmsPasskey = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostBreakGlassLoginFinish(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostBreakGlassLoginOptions operation middleware
+func (siw *ServerInterfaceWrapper) PostBreakGlassLoginOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostBreakGlassLoginOptions(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -396,6 +650,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/auth/login", wrapper.GetAuthLogin)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/auth/callback", wrapper.GetAuthCallback)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/logout", wrapper.PostAuthLogout)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/break-glass", wrapper.GetBreakGlass)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/break-glass/enrol", wrapper.GetBreakGlassEnrol)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/break-glass/assets/{name}", wrapper.GetBreakGlassAsset)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/break-glass/enrol/options", wrapper.PostBreakGlassEnrolOptions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/break-glass/enrol/finish", wrapper.PostBreakGlassEnrolFinish)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/break-glass/login/options", wrapper.PostBreakGlassLoginOptions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/break-glass/login/finish", wrapper.PostBreakGlassLoginFinish)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me", wrapper.GetMe)
 
 	return m
@@ -552,6 +813,365 @@ func (response PostAuthLogout204Response) VisitPostAuthLogoutResponse(w http.Res
 	return nil
 }
 
+type GetBreakGlassRequestObject struct {
+}
+
+type GetBreakGlassResponseObject interface {
+	VisitGetBreakGlassResponse(w http.ResponseWriter) error
+}
+
+type GetBreakGlass200TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetBreakGlass200TexthtmlResponse) VisitGetBreakGlassResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetBreakGlassAssetRequestObject struct {
+	Name GetBreakGlassAssetParamsName `json:"name"`
+}
+
+type GetBreakGlassAssetResponseObject interface {
+	VisitGetBreakGlassAssetResponse(w http.ResponseWriter) error
+}
+
+type GetBreakGlassAsset200TextcssResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetBreakGlassAsset200TextcssResponse) VisitGetBreakGlassAssetResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/css")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetBreakGlassAsset200TextjavascriptResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetBreakGlassAsset200TextjavascriptResponse) VisitGetBreakGlassAssetResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/javascript")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetBreakGlassAsset404Response struct {
+}
+
+func (response GetBreakGlassAsset404Response) VisitGetBreakGlassAssetResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type GetBreakGlassEnrolRequestObject struct {
+}
+
+type GetBreakGlassEnrolResponseObject interface {
+	VisitGetBreakGlassEnrolResponse(w http.ResponseWriter) error
+}
+
+type GetBreakGlassEnrol200TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetBreakGlassEnrol200TexthtmlResponse) VisitGetBreakGlassEnrolResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type PostBreakGlassEnrolFinishRequestObject struct {
+	Params PostBreakGlassEnrolFinishParams
+	Body   *PostBreakGlassEnrolFinishJSONRequestBody
+}
+
+type PostBreakGlassEnrolFinishResponseObject interface {
+	VisitPostBreakGlassEnrolFinishResponse(w http.ResponseWriter) error
+}
+
+type PostBreakGlassEnrolFinish204ResponseHeaders struct {
+	SetCookie *string
+}
+
+type PostBreakGlassEnrolFinish204Response struct {
+	Headers PostBreakGlassEnrolFinish204ResponseHeaders
+}
+
+func (response PostBreakGlassEnrolFinish204Response) VisitPostBreakGlassEnrolFinishResponse(w http.ResponseWriter) error {
+	if response.Headers.SetCookie != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+			}
+			w.Header().Set("Set-Cookie", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type PostBreakGlassEnrolFinish401JSONResponse Error
+
+func (response PostBreakGlassEnrolFinish401JSONResponse) VisitPostBreakGlassEnrolFinishResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostBreakGlassEnrolFinish503JSONResponse Error
+
+func (response PostBreakGlassEnrolFinish503JSONResponse) VisitPostBreakGlassEnrolFinishResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostBreakGlassEnrolOptionsRequestObject struct {
+	Body *PostBreakGlassEnrolOptionsJSONRequestBody
+}
+
+type PostBreakGlassEnrolOptionsResponseObject interface {
+	VisitPostBreakGlassEnrolOptionsResponse(w http.ResponseWriter) error
+}
+
+type PostBreakGlassEnrolOptions200ResponseHeaders struct {
+	SetCookie *string
+}
+
+type PostBreakGlassEnrolOptions200JSONResponse struct {
+	Body    WebAuthnOptions
+	Headers PostBreakGlassEnrolOptions200ResponseHeaders
+}
+
+func (response PostBreakGlassEnrolOptions200JSONResponse) VisitPostBreakGlassEnrolOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+			}
+			w.Header().Set("Set-Cookie", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostBreakGlassEnrolOptions401JSONResponse Error
+
+func (response PostBreakGlassEnrolOptions401JSONResponse) VisitPostBreakGlassEnrolOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostBreakGlassEnrolOptions503JSONResponse Error
+
+func (response PostBreakGlassEnrolOptions503JSONResponse) VisitPostBreakGlassEnrolOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostBreakGlassLoginFinishRequestObject struct {
+	Params PostBreakGlassLoginFinishParams
+	Body   *PostBreakGlassLoginFinishJSONRequestBody
+}
+
+type PostBreakGlassLoginFinishResponseObject interface {
+	VisitPostBreakGlassLoginFinishResponse(w http.ResponseWriter) error
+}
+
+type PostBreakGlassLoginFinish204ResponseHeaders struct {
+	SetCookie *string
+}
+
+type PostBreakGlassLoginFinish204Response struct {
+	Headers PostBreakGlassLoginFinish204ResponseHeaders
+}
+
+func (response PostBreakGlassLoginFinish204Response) VisitPostBreakGlassLoginFinishResponse(w http.ResponseWriter) error {
+	if response.Headers.SetCookie != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+			}
+			w.Header().Set("Set-Cookie", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type PostBreakGlassLoginFinish401JSONResponse Error
+
+func (response PostBreakGlassLoginFinish401JSONResponse) VisitPostBreakGlassLoginFinishResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostBreakGlassLoginFinish503JSONResponse Error
+
+func (response PostBreakGlassLoginFinish503JSONResponse) VisitPostBreakGlassLoginFinishResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostBreakGlassLoginOptionsRequestObject struct {
+}
+
+type PostBreakGlassLoginOptionsResponseObject interface {
+	VisitPostBreakGlassLoginOptionsResponse(w http.ResponseWriter) error
+}
+
+type PostBreakGlassLoginOptions200ResponseHeaders struct {
+	SetCookie *string
+}
+
+type PostBreakGlassLoginOptions200JSONResponse struct {
+	Body    WebAuthnOptions
+	Headers PostBreakGlassLoginOptions200ResponseHeaders
+}
+
+func (response PostBreakGlassLoginOptions200JSONResponse) VisitPostBreakGlassLoginOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+			}
+			w.Header().Set("Set-Cookie", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostBreakGlassLoginOptions401JSONResponse Error
+
+func (response PostBreakGlassLoginOptions401JSONResponse) VisitPostBreakGlassLoginOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostBreakGlassLoginOptions503JSONResponse Error
+
+func (response PostBreakGlassLoginOptions503JSONResponse) VisitPostBreakGlassLoginOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetHealthzRequestObject struct {
 }
 
@@ -640,6 +1260,27 @@ type StrictServerInterface interface {
 	// PostAuthLogout Sign out
 	// (POST /auth/logout)
 	PostAuthLogout(ctx context.Context, request PostAuthLogoutRequestObject) (PostAuthLogoutResponseObject, error)
+	// GetBreakGlass Break-glass sign-in page
+	// (GET /break-glass)
+	GetBreakGlass(ctx context.Context, request GetBreakGlassRequestObject) (GetBreakGlassResponseObject, error)
+	// GetBreakGlassAsset Script and style for the break-glass pages
+	// (GET /break-glass/assets/{name})
+	GetBreakGlassAsset(ctx context.Context, request GetBreakGlassAssetRequestObject) (GetBreakGlassAssetResponseObject, error)
+	// GetBreakGlassEnrol Passkey enrolment page
+	// (GET /break-glass/enrol)
+	GetBreakGlassEnrol(ctx context.Context, request GetBreakGlassEnrolRequestObject) (GetBreakGlassEnrolResponseObject, error)
+	// PostBreakGlassEnrolFinish Save the new passkey
+	// (POST /break-glass/enrol/finish)
+	PostBreakGlassEnrolFinish(ctx context.Context, request PostBreakGlassEnrolFinishRequestObject) (PostBreakGlassEnrolFinishResponseObject, error)
+	// PostBreakGlassEnrolOptions Start registering a passkey
+	// (POST /break-glass/enrol/options)
+	PostBreakGlassEnrolOptions(ctx context.Context, request PostBreakGlassEnrolOptionsRequestObject) (PostBreakGlassEnrolOptionsResponseObject, error)
+	// PostBreakGlassLoginFinish Finish a break-glass sign-in
+	// (POST /break-glass/login/finish)
+	PostBreakGlassLoginFinish(ctx context.Context, request PostBreakGlassLoginFinishRequestObject) (PostBreakGlassLoginFinishResponseObject, error)
+	// PostBreakGlassLoginOptions Start a break-glass sign-in
+	// (POST /break-glass/login/options)
+	PostBreakGlassLoginOptions(ctx context.Context, request PostBreakGlassLoginOptionsRequestObject) (PostBreakGlassLoginOptionsResponseObject, error)
 	// GetHealthz Liveness probe
 	// (GET /healthz)
 	GetHealthz(ctx context.Context, request GetHealthzRequestObject) (GetHealthzResponseObject, error)
@@ -769,6 +1410,201 @@ func (sh *strictHandler) PostAuthLogout(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// GetBreakGlass operation middleware
+func (sh *strictHandler) GetBreakGlass(w http.ResponseWriter, r *http.Request) {
+	var request GetBreakGlassRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetBreakGlass(ctx, request.(GetBreakGlassRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBreakGlass")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBreakGlassResponseObject); ok {
+		if err := validResponse.VisitGetBreakGlassResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBreakGlassAsset operation middleware
+func (sh *strictHandler) GetBreakGlassAsset(w http.ResponseWriter, r *http.Request, name GetBreakGlassAssetParamsName) {
+	var request GetBreakGlassAssetRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetBreakGlassAsset(ctx, request.(GetBreakGlassAssetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBreakGlassAsset")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBreakGlassAssetResponseObject); ok {
+		if err := validResponse.VisitGetBreakGlassAssetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBreakGlassEnrol operation middleware
+func (sh *strictHandler) GetBreakGlassEnrol(w http.ResponseWriter, r *http.Request) {
+	var request GetBreakGlassEnrolRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetBreakGlassEnrol(ctx, request.(GetBreakGlassEnrolRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBreakGlassEnrol")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBreakGlassEnrolResponseObject); ok {
+		if err := validResponse.VisitGetBreakGlassEnrolResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostBreakGlassEnrolFinish operation middleware
+func (sh *strictHandler) PostBreakGlassEnrolFinish(w http.ResponseWriter, r *http.Request, params PostBreakGlassEnrolFinishParams) {
+	var request PostBreakGlassEnrolFinishRequestObject
+
+	request.Params = params
+
+	var body PostBreakGlassEnrolFinishJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostBreakGlassEnrolFinish(ctx, request.(PostBreakGlassEnrolFinishRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostBreakGlassEnrolFinish")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostBreakGlassEnrolFinishResponseObject); ok {
+		if err := validResponse.VisitPostBreakGlassEnrolFinishResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostBreakGlassEnrolOptions operation middleware
+func (sh *strictHandler) PostBreakGlassEnrolOptions(w http.ResponseWriter, r *http.Request) {
+	var request PostBreakGlassEnrolOptionsRequestObject
+
+	var body PostBreakGlassEnrolOptionsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostBreakGlassEnrolOptions(ctx, request.(PostBreakGlassEnrolOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostBreakGlassEnrolOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostBreakGlassEnrolOptionsResponseObject); ok {
+		if err := validResponse.VisitPostBreakGlassEnrolOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostBreakGlassLoginFinish operation middleware
+func (sh *strictHandler) PostBreakGlassLoginFinish(w http.ResponseWriter, r *http.Request, params PostBreakGlassLoginFinishParams) {
+	var request PostBreakGlassLoginFinishRequestObject
+
+	request.Params = params
+
+	var body PostBreakGlassLoginFinishJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostBreakGlassLoginFinish(ctx, request.(PostBreakGlassLoginFinishRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostBreakGlassLoginFinish")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostBreakGlassLoginFinishResponseObject); ok {
+		if err := validResponse.VisitPostBreakGlassLoginFinishResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostBreakGlassLoginOptions operation middleware
+func (sh *strictHandler) PostBreakGlassLoginOptions(w http.ResponseWriter, r *http.Request) {
+	var request PostBreakGlassLoginOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostBreakGlassLoginOptions(ctx, request.(PostBreakGlassLoginOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostBreakGlassLoginOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostBreakGlassLoginOptionsResponseObject); ok {
+		if err := validResponse.VisitPostBreakGlassLoginOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetHealthz operation middleware
 func (sh *strictHandler) GetHealthz(w http.ResponseWriter, r *http.Request) {
 	var request GetHealthzRequestObject
@@ -846,31 +1682,47 @@ func (sh *strictHandler) GetReadyz(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"1Fjfb9s4Ev5XBrwDdg9QFDftHnDap0WSuwabNEUd3EsdxDQ5tthIQ5WknKqB//fDkPKv2EmTor3DvUnW",
-	"cDjzzffNkL4XytaNJaTgRXEvvCqxlvHx1Dnr+EFqbYKxJKv3zjbogkEviqmsPGai2fjpXuByTegaFIXw",
-	"wRmaicUiEw4/t8ahFsXH3uw6W5rZySdUQSwy8RZlFcoX7uqDDG18Qmpr3sDeiky0JOfSVHJS4cZej4TU",
-	"+9gX0wW+MB5tfFPJ7oZkjXvAyATW0lR7vzToauO9sRQ9mYC132vY/yCdkx2/O1vhC5e0Ht2N0Ww7ta6W",
-	"QRSibY0W38JquXCZSLad8TKY7Wx2kV1kwqNqnQndkGnXFxPjAn40JAqhrL017DShKW5u3lofDnztb5am",
-	"69Qa8yd2YsGuDU1tLAZ65UwTok9xOkfXARdL8i+gUVXSoYdQIqzDBROgz9iDIRh/OVh/HOcjulx68HBn",
-	"QmnbAJYQpENwOG09avhVI3Uw6UDjVLZV+FsOV3cW5rJq0bPliBx6dHPUxYhGdADjpp1URo0LIAvezOjA",
-	"EBCiRp3DJVUdTK2DMkoEGmcn7Id0jL03HxHAtLJ3YILHappHt/wN9Y2hcQGSOkjv7JwrmcFdKQPO0bEj",
-	"4yBWL+eQ/qAObCjRpajBeJAbKGXgW1WC9DD2odVIwRcOpR5nMHOSAuoRhdLZdlYmpyB92psx5aiHF8O4",
-	"0bBP1ni4bJDOTuDYEqEK8KtsQ2md+ZrqpazGlCDDDu//PD7NgLWLjMSIyJJCRpohwb6WHHUE2h14ozc+",
-	"cMhmalBzmUKJIxrv0msMiYL5iEQmKqOQfJT1arkThbg4u1pzlF9YcCZU/Pru32cXQxgmiOBCkpxhzY/D",
-	"zgesRSbm6BLpxSB/lQ94sW2QZGNEIV7nR/krVpMMZZTIIWNyqGRVTaS65V9mGHa5zhikGEPHdJkbjQ4c",
-	"auNQBQ8lOuyRigDWrQ9Qy6DKXSwqOzMrJH6PtTs7gWBvkX7xkVAytA4zMN63zCnZaoOkMBsRfmmM6yJT",
-	"Y3miSuboIvLRF8UCraqlHMqAOgG+0uqZFoX4F4Y/2lAeL3NnVJysMaDzovjY94zPLbpuXQ4mjcj62cY4",
-	"1fLLOdKMB82bwT/+vqff7XcUcXrM09Fvz3eUBuD3OHqiHcYavcjpdSYc+saST7339eBol0bDpWJzGGLw",
-	"sFciXNwVs3KRiRKljjW5F+dWydC39HVsOwmKIYaD45Tek5Zs+2bwij8pSwEpcl82TWXSRoef/MPd/upw",
-	"Kgrxl8P1cecwffWH6aAT3e5mzl1pKk2FOknFofSJpQ6VdXrdy5jxAYKTpsqALA+Q0DpCnbOcfxu8/u8F",
-	"bHwMQFmamlnrUGdgY3ff0w+UJLadxNRUGcPlydzWtXSdKMQ/DRlfLgeMyMTmLBSFSEMrLkqNKfHwsa70",
-	"YdV/go0hfbi6/MXvBtazjS18aV04qMycB8qjXQlCKQNMDGm/ORHTNsbDxNk7j+6JrnLeC+jbmlgmscxh",
-	"N/qfL4H/X0YNg3ThZYSybcywsX4PpU5XJcf+XGKm/O7iicUSZrE/qQql2zJcTvYdQry3fskI3nn/lHnW",
-	"yfT7m/HR4M2jzdi24QHDns+c7VKYGUFK8YkqpCPn1yc03VgXxSpDOkk7q9D72CZbIkOzHE4s9iQqUd2C",
-	"xgZJIymDPt+nyLf9pjuwDH4Y7dMW+3h/tZ2E5ObzkMbnZo7EBvEo/jSCNW6At5PqBf7MLC/wsQwfXgQ2",
-	"zv9RMet0fL51X4siWN3UPl4vrjeB2XW9C87qTpLw4WtD922C3ZUYryNJw25uFHK7gVKSrjBe2dAHn4Eh",
-	"VbXa0GxriZZBTqTHNL6lKvm/gb3k+5Di+Z9wL+7Nk4UzXCf1w48Rj0fwLp5epO5+B7kWasewbfypksMJ",
-	"BmmqeJmFys5mPBYenHy2FMOZmWdJZrH4zwA=",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -114,6 +114,29 @@ func TestLoadWithoutOIDCDisablesSignIn(t *testing.T) {
 	}
 }
 
+func TestLoadPublicURLAloneIsNotSignIn(t *testing.T) {
+	t.Parallel()
+
+	// The break-glass administrator needs only the public URL.
+	cfg, err := config.Load(env(map[string]string{
+		config.EnvDatabaseURL: testURL, config.EnvPublicURL: "https://sms.example.edu.au/",
+	}))
+	if err != nil || cfg.OIDC != nil || cfg.PublicURL != "https://sms.example.edu.au" {
+		t.Fatalf("Load() = PublicURL %q, OIDC %+v, %v", cfg.PublicURL, cfg.OIDC, err)
+	}
+
+	_, err = config.Load(env(map[string]string{config.EnvDatabaseURL: testURL, config.EnvPublicURL: "http://sms.example"}))
+	if err == nil || !strings.Contains(err.Error(), "must use https") {
+		t.Errorf("plain-http public URL: Load() error = %v", err)
+	}
+
+	// Sign-in still needs it.
+	_, err = config.Load(oidcEnv(map[string]string{config.EnvPublicURL: ""}))
+	if err == nil || !strings.Contains(err.Error(), config.EnvPublicURL+" is required") {
+		t.Errorf("sign-in without public URL: Load() error = %v", err)
+	}
+}
+
 func TestLoadOIDCRejects(t *testing.T) {
 	t.Parallel()
 

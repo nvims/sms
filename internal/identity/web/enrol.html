@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Enrol break-glass passkey · NVIMS SMS</title>
+<link rel="stylesheet" href="/break-glass/assets/passkey.css">
+<script src="/break-glass/assets/passkey.js" defer></script>
+</head>
+<body data-page="enrol">
+<header>
+  <span class="brand">NVIMS SMS</span>
+  <button type="button" id="theme-toggle" aria-label="Change colour theme">Theme: system</button>
+</header>
+<main>
+  <h1>Enrol a break-glass passkey</h1>
+  <p>This registers a passkey for the emergency administrator account. Use a
+  security key or device that you will keep somewhere safe. Your device will
+  ask for its PIN, fingerprint or face.</p>
+  <p>The link you opened works once and expires 15 minutes after it was made.</p>
+  <p><button type="button" id="start" class="primary">Create passkey</button></p>
+  <p id="status" role="status" aria-live="polite"></p>
+  <noscript><p class="error">This page needs JavaScript to create a passkey.</p></noscript>
+</main>
+</body>
+</html>

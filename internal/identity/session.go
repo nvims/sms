@@ -65,9 +65,9 @@ func (s *Service) lookupSession(ctx context.Context, token string) (*Principal, 
 	return NewPrincipal(row.UserID, row.Email, row.DisplayName, roles), nil
 }
 
-// startSession creates a session for userID and returns its cookie. Stale
-// sessions are cleared out at the same time.
-func (s *Service) startSession(ctx context.Context, userID uuid.UUID) (*http.Cookie, error) {
+// startSession creates a session for userID lasting at most ttl and returns
+// its cookie. Stale sessions are cleared out at the same time.
+func (s *Service) startSession(ctx context.Context, userID uuid.UUID, ttl time.Duration) (*http.Cookie, error) {
 	if err := s.q.DeleteStaleSessions(ctx, s.opts.IdleTimeout.Seconds()); err != nil {
 		return nil, fmt.Errorf("delete stale sessions: %w", err)
 	}
@@ -77,11 +77,11 @@ func (s *Service) startSession(ctx context.Context, userID uuid.UUID) (*http.Coo
 	err := s.q.InsertSession(ctx, identitydb.InsertSessionParams{
 		TokenHash: hash,
 		UserID:    userID,
-		ExpiresAt: time.Now().Add(s.opts.SessionTTL),
+		ExpiresAt: time.Now().Add(ttl),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("insert session: %w", err)
 	}
 
-	return cookie(SessionCookie, token, int(s.opts.SessionTTL.Seconds())), nil
+	return cookie(SessionCookie, token, int(ttl.Seconds())), nil
 }
