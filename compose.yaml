@@ -24,5 +24,28 @@ services:
       retries: 10
       start_period: 10s
 
+  # The sms binary in its production image. Run the migrations explicitly
+  # first: `docker compose run --rm app migrate`. They never run at startup.
+  app:
+    build: .
+    image: nvims-sms:dev
+    restart: unless-stopped
+    environment:
+      # Inside the compose network the database is reachable as "db".
+      SMS_DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?sslmode=disable
+      SMS_LOG_LEVEL: ${SMS_LOG_LEVEL:-info}
+    ports:
+      # Loopback only. Use a TLS-terminating reverse proxy to expose it.
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    # Least privilege: read-only filesystem, no Linux capabilities, no
+    # privilege escalation. The image already runs as a non-root user.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
 volumes:
   db-data:

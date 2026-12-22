@@ -1,0 +1,9 @@
+# Allowlist: send only what the build needs. Everything else stays out of the
+# build context, so .env files, .git and .claude can never reach an image.
+*
+!go.mod
+!go.sum
+!api/
+!cmd/
+!internal/
+**/*_test.go
