@@ -1,9 +1,10 @@
 # 6. Break-glass administrator with passkeys
 
-- Status: Proposed
+- Status: Accepted (2026-12-22)
 - Date proposed: 2026-12-22
 - Decided by the maintainer: the go-webauthn library, and enrolment by a
-  one-time link from the command line. The rest is proposed.
+  one-time link from the command line. The rest was proposed and then
+  accepted by the maintainer.
 
 ## Context
 
