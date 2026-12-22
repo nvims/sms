@@ -20,7 +20,8 @@ justifies it. The one planned exception is the STARS connector
 │  middleware: request ID → access log → recover →          │
 │    cross-origin protection → 64 KiB body cap → session    │
 │                          │                                │
-│  generated router (api/openapi.yaml) → Authorize          │
+│  generated router (api/openapi.yaml) → rate limit →       │
+│    Authorize                                              │
 │                          │                                │
 │   ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐  │
 │   │ identity │  │ students │  │catalogue │  │enrolments│  │

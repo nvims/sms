@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -22,6 +23,11 @@ const (
 	// https://sms.example.edu.au. The OIDC redirect URL and the passkey
 	// relying party (break-glass administrator) are derived from it.
 	EnvPublicURL = "SMS_PUBLIC_URL"
+
+	// EnvTrustedProxies lists the reverse proxies, as addresses or CIDR
+	// ranges separated by commas, whose X-Forwarded-For header is believed
+	// when working out a client's address for rate limiting.
+	EnvTrustedProxies = "SMS_TRUSTED_PROXIES"
 
 	EnvOIDCIssuer       = "SMS_OIDC_ISSUER"
 	EnvOIDCClientID     = "SMS_OIDC_CLIENT_ID"
@@ -51,6 +57,9 @@ type Config struct {
 	// PublicURL has no trailing slash. Empty when not set; sign-in and the
 	// break-glass administrator both need it.
 	PublicURL string
+	// TrustedProxies is empty when not set: the connecting address is then
+	// the client.
+	TrustedProxies []netip.Prefix
 	// OIDC is nil when sign-in is not configured.
 	OIDC *OIDC
 }
@@ -84,8 +93,8 @@ func (o OIDC) LogValue() slog.Value { return slog.StringValue(o.String()) }
 
 // String hides secrets so a Config can never leak them into logs.
 func (c Config) String() string {
-	return fmt.Sprintf("Config{DatabaseURL:[redacted] HTTPAddr:%q LogLevel:%s PublicURL:%q OIDC:%t}",
-		c.HTTPAddr, c.LogLevel, c.PublicURL, c.OIDC != nil)
+	return fmt.Sprintf("Config{DatabaseURL:[redacted] HTTPAddr:%q LogLevel:%s PublicURL:%q TrustedProxies:%v OIDC:%t}",
+		c.HTTPAddr, c.LogLevel, c.PublicURL, c.TrustedProxies, c.OIDC != nil)
 }
 
 // LogValue implements slog.LogValuer so structured logging also redacts.
@@ -94,6 +103,7 @@ func (c Config) LogValue() slog.Value {
 		slog.String("http_addr", c.HTTPAddr),
 		slog.String("log_level", c.LogLevel.String()),
 		slog.String("public_url", c.PublicURL),
+		slog.Any("trusted_proxies", c.TrustedProxies),
 		slog.Bool("sign_in_configured", c.OIDC != nil),
 	}
 
@@ -141,6 +151,13 @@ func Load(getenv func(string) string) (Config, error) {
 			errs = append(errs, fmt.Errorf("%s: %w", EnvPublicURL, err))
 		}
 	}
+
+	proxies, err := parseProxies(get(EnvTrustedProxies))
+	if err != nil {
+		errs = append(errs, fmt.Errorf("%s: %w", EnvTrustedProxies, err))
+	}
+
+	cfg.TrustedProxies = proxies
 
 	oidc, oidcErrs := loadOIDC(get, cfg.PublicURL)
 	cfg.OIDC = oidc
@@ -215,6 +232,58 @@ func loadOIDC(get func(string) string, publicURL string) (*OIDC, []error) {
 	}
 
 	return &o, nil
+}
+
+// parseProxies reads a comma-separated list of IP addresses and CIDR
+// ranges. A bare address is a single-address range.
+func parseProxies(raw string) ([]netip.Prefix, error) {
+	if raw == "" {
+		return nil, nil
+	}
+
+	var (
+		out  []netip.Prefix
+		errs []error
+	)
+
+	for item := range strings.SplitSeq(raw, ",") {
+		item = strings.TrimSpace(item)
+
+		p, err := parseProxy(item)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%q is not an IP address or CIDR range", item))
+
+			continue
+		}
+
+		out = append(out, p)
+	}
+
+	if len(errs) > 0 {
+		return nil, errors.Join(errs...)
+	}
+
+	return out, nil
+}
+
+func parseProxy(s string) (netip.Prefix, error) {
+	if strings.Contains(s, "/") {
+		p, err := netip.ParsePrefix(s)
+		if err != nil {
+			return netip.Prefix{}, err //nolint:wrapcheck // the caller describes it
+		}
+
+		return p.Masked(), nil
+	}
+
+	a, err := netip.ParseAddr(s)
+	if err != nil || a.Zone() != "" {
+		return netip.Prefix{}, errors.New("invalid address")
+	}
+
+	a = a.Unmap()
+
+	return netip.PrefixFrom(a, a.BitLen()), nil
 }
 
 // checkURL requires an absolute https URL with no query or fragment. Plain

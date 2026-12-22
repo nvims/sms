@@ -3,6 +3,8 @@ package config_test
 import (
 	"fmt"
 	"log/slog"
+	"net/netip"
+	"slices"
 	"strings"
 	"testing"
 
@@ -189,6 +191,40 @@ func TestLoadOIDCAccepts(t *testing.T) {
 
 		if name == "google workspace domain" && cfg.OIDC.HostedDomain != "rto.edu.au" {
 			t.Errorf("hosted domain not normalised: %q", cfg.OIDC.HostedDomain)
+		}
+	}
+}
+
+func TestLoadTrustedProxies(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := config.Load(env(map[string]string{config.EnvDatabaseURL: testURL}))
+	if err != nil || cfg.TrustedProxies != nil {
+		t.Fatalf("unset: TrustedProxies = %v, %v; want none", cfg.TrustedProxies, err)
+	}
+
+	cfg, err = config.Load(env(map[string]string{
+		config.EnvDatabaseURL:    testURL,
+		config.EnvTrustedProxies: " 172.18.0.1, 10.1.2.3/8 ,2001:db8::/32,::ffff:192.0.2.9",
+	}))
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+
+	want := []netip.Prefix{
+		netip.MustParsePrefix("172.18.0.1/32"),
+		netip.MustParsePrefix("10.0.0.0/8"),
+		netip.MustParsePrefix("2001:db8::/32"),
+		netip.MustParsePrefix("192.0.2.9/32"),
+	}
+	if !slices.Equal(cfg.TrustedProxies, want) {
+		t.Errorf("TrustedProxies = %v, want %v", cfg.TrustedProxies, want)
+	}
+
+	for _, bad := range []string{"proxy.example", "10.0.0.0/33", "172.18.0.1,", "fe80::1%eth0", "10.0.0.1:80"} {
+		_, err := config.Load(env(map[string]string{config.EnvDatabaseURL: testURL, config.EnvTrustedProxies: bad}))
+		if err == nil || !strings.Contains(err.Error(), config.EnvTrustedProxies) {
+			t.Errorf("%q: Load() error = %v, want one naming %s", bad, err, config.EnvTrustedProxies)
 		}
 	}
 }

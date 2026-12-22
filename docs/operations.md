@@ -46,7 +46,30 @@ setting is missing or invalid, and names each one that is.
   headers through unchanged, because cross-origin protection uses them;
 - sets `Strict-Transport-Security`;
 - is the only thing that can reach the `sms` port, which compose publishes on
-  loopback only.
+  loopback only;
+- appends the address it received each request from to `X-Forwarded-For`,
+  rather than passing the client's own header through unchecked.
+
+Set `SMS_TRUSTED_PROXIES` to the address the proxy connects to `sms` from,
+so rate limits apply to each client rather than to the proxy (ADR 0008).
+Behind Docker's published port that is usually the compose network's
+gateway, such as `172.18.0.1`, not `127.0.0.1`: check
+`docker network inspect nvims-sms_default`. If it is not set, `sms serve`
+warns at startup, and every client behind the proxy shares one limit.
+
+### Rate limits
+
+The sign-in and break-glass endpoints are limited per client address. Past
+the limit a client gets `429 Too Many Requests` with `Retry-After`, and one
+`rate limit exceeded` warning is logged per burst.
+
+| Endpoints | Limit per client |
+| --------- | ---------------- |
+| `/auth/login`, `/auth/callback` | 60 at once, then 1 a second |
+| `/break-glass/enrol/*`, `/break-glass/login/*` | 10 at once, then 1 every 6 seconds |
+
+Limits are held in memory, so they reset when `sms serve` restarts. A
+limit at the proxy as well does no harm.
 
 Session cookies use the `__Host-` prefix, so browsers accept them only over
 HTTPS (or on `localhost` during development).
@@ -91,7 +114,12 @@ Collect them with your container platform. Every request has a
 - `outbox message failed permanently`: an event that ran out of retries (see
   below);
 - `session lookup failed`: the database was unreachable, and users were
-  treated as signed out.
+  treated as signed out;
+- `rate limit exceeded`: a client went past a sign-in limit. Many of them
+  from many clients at once suggest a flood, or `SMS_TRUSTED_PROXIES` not
+  being set;
+- `rate limiter is full`: more distinct clients than the limiter tracks;
+  new ones are let through unlimited until it frees room.
 
 ## Users and roles
 
@@ -156,7 +184,5 @@ delivered, so treat these as urgent.
 ## Not built yet
 
 - **The RTO install compose file.**
-- **Rate limiting** of the sign-in endpoints. Rate-limit `/auth/*` and
-  `/break-glass/*` at the reverse proxy meanwhile.
 - **Admin pages** for users and roles.
 - **The STARS connector.**

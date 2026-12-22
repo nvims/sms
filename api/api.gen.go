@@ -728,6 +728,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	return m
 }
 
+type TooManyRequestsResponseHeaders struct {
+	RetryAfter *int
+}
+type TooManyRequestsResponse struct {
+	Headers TooManyRequestsResponseHeaders
+}
+
 type GetHomeRequestObject struct {
 }
 
@@ -865,6 +872,22 @@ func (response GetAuthCallback401JSONResponse) VisitGetAuthCallbackResponse(w ht
 	return err
 }
 
+type GetAuthCallback429Response = TooManyRequestsResponse
+
+func (response GetAuthCallback429Response) VisitGetAuthCallbackResponse(w http.ResponseWriter) error {
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	return nil
+}
+
 type GetAuthCallback503JSONResponse Error
 
 func (response GetAuthCallback503JSONResponse) VisitGetAuthCallbackResponse(w http.ResponseWriter) error {
@@ -915,6 +938,22 @@ func (response GetAuthLogin302Response) VisitGetAuthLoginResponse(w http.Respons
 		}
 	}
 	w.WriteHeader(302)
+	return nil
+}
+
+type GetAuthLogin429Response = TooManyRequestsResponse
+
+func (response GetAuthLogin429Response) VisitGetAuthLoginResponse(w http.ResponseWriter) error {
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
 	return nil
 }
 
@@ -1107,6 +1146,22 @@ func (response PostBreakGlassEnrolFinish401JSONResponse) VisitPostBreakGlassEnro
 	return err
 }
 
+type PostBreakGlassEnrolFinish429Response = TooManyRequestsResponse
+
+func (response PostBreakGlassEnrolFinish429Response) VisitPostBreakGlassEnrolFinishResponse(w http.ResponseWriter) error {
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	return nil
+}
+
 type PostBreakGlassEnrolFinish503JSONResponse Error
 
 func (response PostBreakGlassEnrolFinish503JSONResponse) VisitPostBreakGlassEnrolFinishResponse(w http.ResponseWriter) error {
@@ -1173,6 +1228,22 @@ func (response PostBreakGlassEnrolOptions401JSONResponse) VisitPostBreakGlassEnr
 	return err
 }
 
+type PostBreakGlassEnrolOptions429Response = TooManyRequestsResponse
+
+func (response PostBreakGlassEnrolOptions429Response) VisitPostBreakGlassEnrolOptionsResponse(w http.ResponseWriter) error {
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	return nil
+}
+
 type PostBreakGlassEnrolOptions503JSONResponse Error
 
 func (response PostBreakGlassEnrolOptions503JSONResponse) VisitPostBreakGlassEnrolOptionsResponse(w http.ResponseWriter) error {
@@ -1230,6 +1301,22 @@ func (response PostBreakGlassLoginFinish401JSONResponse) VisitPostBreakGlassLogi
 	w.WriteHeader(401)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type PostBreakGlassLoginFinish429Response = TooManyRequestsResponse
+
+func (response PostBreakGlassLoginFinish429Response) VisitPostBreakGlassLoginFinishResponse(w http.ResponseWriter) error {
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	return nil
 }
 
 type PostBreakGlassLoginFinish503JSONResponse Error
@@ -1295,6 +1382,22 @@ func (response PostBreakGlassLoginOptions401JSONResponse) VisitPostBreakGlassLog
 	w.WriteHeader(401)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type PostBreakGlassLoginOptions429Response = TooManyRequestsResponse
+
+func (response PostBreakGlassLoginOptions429Response) VisitPostBreakGlassLoginOptionsResponse(w http.ResponseWriter) error {
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	return nil
 }
 
 type PostBreakGlassLoginOptions503JSONResponse Error
@@ -1877,49 +1980,53 @@ func (sh *strictHandler) GetReadyz(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"7Fptc9s2Ev4rO7ybSTJD047jdu7UT4nja3y1Y4/l9D5UGRsiViJiEmABUA7r0X+/WYAUKZGSpbRuk5v7",
-	"klgSuMC+PM++gA9BrLJcSZTWBIOHwMQJZsz9eaK10vQH41xYoSRLL7XKUVuBJhhMWGowDPLWVw8B1s/Y",
-	"MsdgEBirhZwG83kYaPy1EBp5MPilWvYxrJep8SeMbTAPg3fIUpvsuKuxzBbuL5RFRhuouyAMCslmTKRs",
-	"nGJrrzVHqmT0nekcdzwPFyZPWXkjWYY9xggDzJhIe3/JUWfCGKGkkyQsZqZ3YfUF05qV9FmrFHd8pDCo",
-	"bwSntROlM2aDQVAUggeP2ap+sFYkXNa4PsyyNn2W/Q+OXxc2kccaOUormDMKRxNrkZOxg0FwnSCMtbo3",
-	"qJ8ZuCzGqYh/wrJ5JASDWrBUGOTADPx7ePEe7oVNYMwMfn9U6HQkx0IyXcJEYMoNPLcJgklYjqAmfTIj",
-	"q0jM8xcvIqADGNQz2n8k6yNDKsaaROZMGzTAJIcZajERaIDE3ycqdeKFjUYyWI0RVtiE9oqZVfq1tSxO",
-	"MpSWfsrY5zOUU4LBq8Ow68c4FSjtyWeLkkx7haZIbdvljYEFXxF4eHD0jzDIhKy/eNmzgWb3p/0Pdpei",
-	"yZU02Lu7/6JBZe4MvXeH5eN4bMKwtcmmGLpwAWO6AbTwWIwaMyVLUH5pSNGSa8WLGDmMS7AtT8Oqo6OO",
-	"C/M6bnqUX9GmWdpVYR4GBuNCC1sOiX29cIMON/SnIC1ipe4EGcOTSnBz804Zu2cyc1MvbRCeC9pqTqKF",
-	"nKiuTU5mqMkOqBl9AxzjlOkqchvUgrBQqWFASLj9vNf8eBuN5EUtwTjEqcKCkghMI2icFITI5xxlSdbl",
-	"OGFFaglR9wpmLC0INhpHUqOzOh+M5Ejuwa231u0ApAIjpnJPSJCIHHkEFzItYaI0JC5TkP/GFfyc+/zy",
-	"kQSYpOoehDWYTiInln5DfiPk7QCYLMF/JuFEaCHcJ8ziDDUJEhociUV0pNcUMzZB7U8NwgBrWSkEU8QJ",
-	"BdOtsQUxiBloZPw2hKlm0iIfSZtoVUwTLxSY8XuTTenUw/Oh22hYKSsMXOQoT9/CsZISYwvPiS+UFr95",
-	"f8WKo1fQEd3lT8cnIVAKQ7LESEolY1xwV+VLOrUP7z0jeOsHR3oTsQDBSN52w+sWfAh6MktFjBXsF4/r",
-	"YBCcn143MUofiAaETenj+59Pz4cw9CaCcybZFInzYFgai1kQBjPUPuiDg+hldEAPqxwly0UwCF5Fh9FL",
-	"AiGziYPIPv0zRdsN76G3ripsSCGsJhPUpo6NCIa18d2vU41ofeRTHHgDpsJYsxIIgTuNj3fix+BHtO9U",
-	"1mYod67DgwP6L1bSVoxu8bPdT2yWNiVWX5E0D3tyX6IyhJxNMfJUUWQZ02UwCN7VPwRh0MZlMKjoxq3f",
-	"Z8agNfsP5JN5y2IdVV7TQmdfzTK0qE0w+KViH7J549c6yy8IzuoCw5ZiNeGzPI9iY4LQ/fXJ9NH+x+2s",
-	"R2I2Gi/06z6xGfMm/AJbO1tFFHZHB0fdsHqvaqT7ZUvuuPYlhUYOxpYpmgTROl7yIsCx4bgEdNy7heMK",
-	"m+zHLE3HLL5bG+q0rUegLYkMZ4KjBo1caIytgQQ1Vjzg6CErjIWM2TjpIj1VU7HA+Q8OEadvwao7lM88",
-	"fJgtNIYgjCmIMVnBBcoYw5HEz7nQpdPXkY/LAVVBxJ0s6ehnwUWxRmaRr8EVpd7jWvf+mPy1QF02QUmU",
-	"GLSDsFW8HB388/uegqNfkLPTOkmH320vyHc5XyJoQ7J3PtpJ6CrAXh0crmVMx47Ehr0JgJy7iCyqhxJk",
-	"3PnkIThTMbNVwbIJpEO0e8devc34dCB8uUIFLM9T4Tfa/2RWd/u7xkkwCP623/S0+/5Xs++72R7c1zl3",
-	"wkSK3ENFIzM+SjXGSvMmU1PEW7CaiTQEqSxotIWWyB1rfHfw6s87sDDuALGSEzEtNPIQlKtdevggZpLW",
-	"jp1qcYJ8lb3+JaQwSZ0ityAmH4frWOlqwT9WuSNdXV88M92DVdHm2zGl7V4qZlQurWUlsAmzMBaSm3a9",
-	"57cRpu4UN7DKWQWgxzFRK1Hr0D3900Pg242ooWXa7hZQqnAa5sr0hNTJwuVYVd1iQp+1q8eVxNDxU5wi",
-	"00sL67q1ExCXytQRQTv3Z5mt+q7fQ8avNpWvERyv02eZjesYbVWLTxyby84WUwneiBv8PNbI7vamKTOm",
-	"xRwdlL6hZT+6VU9aWdfc4cwFp65CqzpgZswdlnXlVjeXbrKEkudKSGtgjKm6Xw37N42OSxtsbZntC/bG",
-	"Tk9Qulcm+H1F+19WjA+94yYVfbXM65xhtvcGSq3StXmOunTkMNEqcxspiXtWZAipkHeQayGtL/pvTWb8",
-	"MfwpnFiaoFwnfvEz4wttIrOq1vhwdQYTzabUI4dgFDWrRNFuRmFQ1olpJH1XXz9HGrqxDRpLBJ6q6XRt",
-	"od0E0YnT9EkR57R2LX9fQ3tZoW551Y6u2p+4SmZ9Hvm5PaRdmsI+M1Dr7vs2Nlvmgwg+EEMUufuyOSb5",
-	"rz+9rFjXV1m7Z5pq/90zjYuBN4qXf1gR0TOyn8/nq4wy74TRUX/rWjOtMM7cfCVtfXXdwhVOhbHV1LRq",
-	"Gf60yv96hcoYz4T0x1G6W711SJHN0EWuxHtoQmondKlmyt4Pr+ME4zvTA5AFwT2vJ8WFEXJKpFbkL6pq",
-	"hnopQ9NSbObvblBA5q72bvUMt12M1I0CCWEWbI30xfB/i06hB7n17cKXg2qH+0NnpxWMvzx87N5m5crB",
-	"C+m5btgCrAd/OF3U9uuJ6p7rt+PK5Reti5qHxR3KAB6iKJrPVy75YOmO72snkjrvE2wLeSfVvQz9iFBp",
-	"cMO0r5hZ4PnwfHhz+eHN2enxzYersxf9zZ92ZIlkWrow2ZVxXOO/Wz6v9mhPK30qp/O4+49EaVt3Uo/l",
-	"bDcq+H/O3jQn7O+zv2bgrcz7vpXkXQ3o2JKMraYrXUg9msSvfCKGpTy86Cj80x5XW2TirVDWzq9fVSq6",
-	"8lr/D2ei96pdhbui7Zuqal2q+QJc+BcIftsww86VduHNrE8uWsVoDB1JF1IKOY3grcLqgFT3AsccJUcZ",
-	"CzRR731xtekTxrnfYp2lW0owGravmvNMzFDSAvdixWYLZtgyXkfVc3xKLc9x01iv/VpH6xLfcVajjomW",
-	"3r5xaX3x3s0vH+cf24bpiu4aZ/GGibePRsbLxwPsPkH3ckn9+pGIkcbrkDDJ08Ukx4QgZJwWnKqp9iOc",
-	"WUbU46+rWJzQC4+9wXflz/OXxJ7bm5ov0rBR6g+nmfUneO9u6xgvfwDWALX0BfjiTdEI3qJlInWvJlWj",
-	"s85N3xJiSDOxFWTm8/8OAA==",
+	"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",
+	"f1Xrcus2eQ1HpJn4CiAtl/8dAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

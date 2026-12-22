@@ -17,6 +17,10 @@ info:
     Any other value is a permission, such as `students:read`, granted
     through roles assigned in the SMS.
 
+    Every `public` operation also names its rate-limit class in
+    `x-rate-limit` (ADR 0008): `none`, or a class whose limit applies per
+    client address. A limited request gets 429 with `Retry-After`.
+
     Sign-in is OpenID Connect (authorization code flow with PKCE, state and
     nonce). The session is a server-side session identified by the
     `__Host-sms_session` cookie.
@@ -28,6 +32,7 @@ paths:
       summary: Liveness probe
       description: Reports that the process is running. Does not check dependencies.
       x-permission: public
+      x-rate-limit: none
       responses:
         "200":
           description: The process is alive.
@@ -42,6 +47,7 @@ paths:
       summary: Readiness probe
       description: Reports whether the service can handle requests, including whether the database is reachable.
       x-permission: public
+      x-rate-limit: none
       responses:
         "200":
           description: Ready to serve requests.
@@ -65,6 +71,7 @@ paths:
         Signed out, it offers sign-in. Signed in, it greets the user and
         lists their roles.
       x-permission: public
+      x-rate-limit: none
       responses:
         "200":
           description: The home page.
@@ -77,6 +84,7 @@ paths:
       operationId: getAsset
       summary: The shared stylesheet and script used by every page
       x-permission: public
+      x-rate-limit: none
       parameters:
         - name: name
           in: path
@@ -101,6 +109,7 @@ paths:
         Redirects to the RTO's identity provider. Sets the short-lived
         `__Host-sms_login` cookie that binds the sign-in to this browser.
       x-permission: public
+      x-rate-limit: sign-in
       responses:
         "302":
           description: Redirect to the identity provider.
@@ -115,6 +124,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429": { $ref: "#/components/responses/TooManyRequests" }
 
   /auth/callback:
     get:
@@ -125,6 +135,7 @@ paths:
         `__Host-sms_login` cookie; the ID token's signature, issuer, audience,
         expiry and nonce are verified; then a session is created.
       x-permission: public
+      x-rate-limit: sign-in
       parameters:
         - { name: code, in: query, schema: { type: string, maxLength: 4096 } }
         - { name: state, in: query, schema: { type: string, maxLength: 256 } }
@@ -150,6 +161,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429": { $ref: "#/components/responses/TooManyRequests" }
 
   /auth/logout:
     post:
@@ -157,6 +169,7 @@ paths:
       summary: Sign out
       description: Ends the session, if there is one, and clears the session cookie.
       x-permission: public
+      x-rate-limit: none
       parameters:
         - { name: __Host-sms_session, in: cookie, schema: { type: string, maxLength: 256 } }
       responses:
@@ -175,6 +188,7 @@ paths:
       operationId: getBreakGlass
       summary: Break-glass sign-in page
       x-permission: public
+      x-rate-limit: none
       responses:
         "200":
           description: The sign-in page. It uses the passkey script and the JSON endpoints below.
@@ -191,6 +205,7 @@ paths:
         The link's token is in the URL fragment, so it is never sent to the
         server in the page request or logged.
       x-permission: public
+      x-rate-limit: none
       responses:
         "200":
           description: The enrolment page.
@@ -203,6 +218,7 @@ paths:
       operationId: getBreakGlassAsset
       summary: Script for the break-glass pages
       x-permission: public
+      x-rate-limit: none
       parameters:
         - name: name
           in: path
@@ -226,6 +242,7 @@ paths:
         the WebAuthn creation options. Sets the `__Host-sms_passkey` cookie
         that ties the ceremony to this browser.
       x-permission: public
+      x-rate-limit: break-glass
       requestBody:
         required: true
         content:
@@ -255,6 +272,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
 
   /break-glass/enrol/finish:
     post:
@@ -262,6 +280,7 @@ paths:
       summary: Save the new passkey
       description: Verifies the authenticator's response and saves the passkey. Uses up the enrolment link.
       x-permission: public
+      x-rate-limit: break-glass
       parameters:
         - { name: __Host-sms_passkey, in: cookie, schema: { type: string, maxLength: 256 } }
       requestBody:
@@ -285,6 +304,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
 
   /break-glass/login/options:
     post:
@@ -292,6 +312,7 @@ paths:
       summary: Start a break-glass sign-in
       description: Returns the WebAuthn request options and sets the `__Host-sms_passkey` cookie.
       x-permission: public
+      x-rate-limit: break-glass
       responses:
         "200":
           description: "PublicKeyCredentialRequestOptions, as {publicKey: {...}} with base64url binary fields."
@@ -311,6 +332,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
 
   /break-glass/login/finish:
     post:
@@ -318,6 +340,7 @@ paths:
       summary: Finish a break-glass sign-in
       description: Verifies the passkey's signature and starts a short session.
       x-permission: public
+      x-rate-limit: break-glass
       parameters:
         - { name: __Host-sms_passkey, in: cookie, schema: { type: string, maxLength: 256 } }
       requestBody:
@@ -341,6 +364,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
 
   /me:
     get:
@@ -358,6 +382,15 @@ paths:
                 $ref: "#/components/schemas/Me"
 
 components:
+  responses:
+    TooManyRequests:
+      description: |
+        Rate limited (`x-rate-limit`, ADR 0008): this client has sent too many
+        requests of this kind. Retry after the number of seconds given.
+      headers:
+        Retry-After:
+          schema: { type: integer, minimum: 1 }
+
   securitySchemes:
     session:
       type: apiKey
