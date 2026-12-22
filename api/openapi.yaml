@@ -1,0 +1,58 @@
+openapi: 3.2.1
+info:
+  title: NVIMS Student Management System
+  version: 0.1.0
+  license:
+    name: MIT
+    identifier: MIT
+  description: |
+    Every operation declares the permission it requires in `x-permission`.
+    Operations without one are refused (deny by default). `public` means no
+    sign-in is needed and is reserved for infrastructure endpoints such as
+    health probes.
+
+paths:
+  /healthz:
+    get:
+      operationId: getHealthz
+      summary: Liveness probe
+      description: Reports that the process is running. Does not check dependencies.
+      x-permission: public
+      responses:
+        "200":
+          description: The process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+
+  /readyz:
+    get:
+      operationId: getReadyz
+      summary: Readiness probe
+      description: Reports whether the service can handle requests, including whether the database is reachable.
+      x-permission: public
+      responses:
+        "200":
+          description: Ready to serve requests.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        "503":
+          description: Not ready; a dependency is unavailable. Details are logged, not returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+
+components:
+  schemas:
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, unavailable]

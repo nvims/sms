@@ -2,18 +2,106 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
+
+	"github.com/nvims/sms/internal/platform/config"
 )
 
-func TestRun(t *testing.T) {
+func TestRunUsage(t *testing.T) {
 	t.Parallel()
 
-	var buf bytes.Buffer
-	if err := run(&buf); err != nil {
-		t.Fatalf("run() error = %v", err)
+	tests := []struct {
+		args []string
+		want int
+	}{
+		{nil, 2},
+		{[]string{"bogus"}, 2},
+		{[]string{"serve", "extra"}, 2},
+		{[]string{"help"}, 0},
 	}
 
-	if got, want := buf.String(), "nvims sms\n"; got != want {
-		t.Errorf("run() wrote %q, want %q", got, want)
+	for _, tt := range tests {
+		var out, errOut bytes.Buffer
+		if got := run(t.Context(), tt.args, func(string) string { return "" }, &out, &errOut); got != tt.want {
+			t.Errorf("run(%q) = %d, want %d", tt.args, got, tt.want)
+		}
+
+		if !strings.Contains(out.String()+errOut.String(), "usage: sms") {
+			t.Errorf("run(%q) printed no usage", tt.args)
+		}
+	}
+}
+
+func TestRunFailsClearlyWithoutConfig(t *testing.T) {
+	t.Parallel()
+
+	for _, cmd := range []string{"serve", "migrate"} {
+		var out, errOut bytes.Buffer
+		if got := run(t.Context(), []string{cmd}, func(string) string { return "" }, &out, &errOut); got != 1 {
+			t.Errorf("run(%s) = %d, want 1", cmd, got)
+		}
+
+		if !strings.Contains(errOut.String(), config.EnvDatabaseURL+" is required") {
+			t.Errorf("run(%s) stderr = %q, want it to name %s", cmd, errOut.String(), config.EnvDatabaseURL)
+		}
+	}
+}
+
+type fakeDB struct{}
+
+func (fakeDB) Ping(context.Context) error { return nil }
+
+func TestHandlerServesContractRoutesOnly(t *testing.T) {
+	t.Parallel()
+
+	h, err := newHandler(fakeDB{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+
+	tests := []struct {
+		method, path string
+		want         int
+	}{
+		{http.MethodGet, "/healthz", http.StatusOK},
+		{http.MethodGet, "/readyz", http.StatusOK},
+		{http.MethodGet, "/nope", http.StatusNotFound},
+		{http.MethodPost, "/healthz", http.StatusMethodNotAllowed},
+	}
+
+	for _, tt := range tests {
+		req, _ := http.NewRequestWithContext(t.Context(), tt.method, srv.URL+tt.path, nil)
+
+		resp, err := srv.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var body struct{ Status string }
+		if tt.want == http.StatusOK {
+			if err := json.NewDecoder(resp.Body).Decode(&body); err != nil || body.Status != "ok" {
+				t.Errorf("%s %s: body status %q, err %v", tt.method, tt.path, body.Status, err)
+			}
+		}
+
+		_ = resp.Body.Close()
+
+		if resp.StatusCode != tt.want {
+			t.Errorf("%s %s = %d, want %d", tt.method, tt.path, resp.StatusCode, tt.want)
+		}
+
+		if resp.Header.Get("X-Request-ID") == "" {
+			t.Errorf("%s %s: no X-Request-ID header", tt.method, tt.path)
+		}
 	}
 }

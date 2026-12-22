@@ -18,6 +18,25 @@ jobs:
     name: make check
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        # Keep in step with compose.yaml; `make check` fails if they differ.
+        image: postgres:19.0@sha256:f8f9045d6c44914ba11f543c384de341695e210d2af440c6b82a409de20a80c6
+        env:
+          # Throwaway CI-only credentials for an ephemeral container.
+          POSTGRES_USER: sms
+          POSTGRES_PASSWORD: sms-ci-only
+          POSTGRES_DB: sms
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sms -d sms"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      # Integration tests fail rather than skip in CI when this is missing.
+      SMS_TEST_DATABASE_URL: postgres://sms:sms-ci-only@127.0.0.1:5432/postgres?sslmode=disable
     steps:
       - name: Check out code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,3 +50,8 @@ jobs:
 
       - name: make check
         run: make check
+
+      - name: Generated code is up to date
+        run: |
+          go generate ./...
+          git diff --exit-code || { echo "::error::Run 'go generate ./...' and commit the result."; exit 1; }
