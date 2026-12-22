@@ -39,3 +39,13 @@ sql:
         out: internal/audit/internal/auditdb
         sql_package: pgx/v5
         omit_unused_structs: true
+
+  - engine: postgresql
+    schema: internal/platform/migrate/sql
+    queries: internal/identity/queries.sql
+    gen:
+      go:
+        package: identitydb
+        out: internal/identity/internal/identitydb
+        sql_package: pgx/v5
+        omit_unused_structs: true

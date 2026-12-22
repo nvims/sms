@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/nvims/sms/api"
 	"github.com/nvims/sms/internal/audit"
 	"github.com/nvims/sms/internal/identity"
@@ -26,22 +28,35 @@ func (f *fakeAuditor) Record(_ context.Context, e audit.Event) error {
 func TestAuthorize(t *testing.T) {
 	t.Parallel()
 
-	perms := map[string]string{"Open": api.PermissionPublic, "Secret": "students:read"}
+	perms := map[string]string{
+		"Open":       api.PermissionPublic,
+		"AnyUser":    api.PermissionSignedIn,
+		"ManageRole": identity.PermRolesManage,
+	}
+
+	admin := identity.NewPrincipal(uuid.Must(uuid.NewV7()), "", "", []string{identity.RoleAdministrator})
+	noRoles := identity.NewPrincipal(uuid.Must(uuid.NewV7()), "", "", nil)
 
 	tests := []struct {
+		name       string
 		operation  string
+		principal  *identity.Principal
 		wantStatus int
 		wantCalled bool
 		wantReason string
 		wantPerm   string
 	}{
-		{"Open", http.StatusOK, true, "", ""},
-		{"Secret", http.StatusUnauthorized, false, identity.ReasonNotSignedIn, "students:read"},
-		{"Undeclared", http.StatusForbidden, false, identity.ReasonNoPermissionDeclared, ""},
+		{"public, signed out", "Open", nil, http.StatusOK, true, "", ""},
+		{"signed_in, signed out", "AnyUser", nil, http.StatusUnauthorized, false, identity.ReasonNotSignedIn, api.PermissionSignedIn},
+		{"signed_in, no roles", "AnyUser", noRoles, http.StatusOK, true, "", ""},
+		{"permission, signed out", "ManageRole", nil, http.StatusUnauthorized, false, identity.ReasonNotSignedIn, identity.PermRolesManage},
+		{"permission, no roles", "ManageRole", noRoles, http.StatusForbidden, false, identity.ReasonMissingPermission, identity.PermRolesManage},
+		{"permission, granted", "ManageRole", admin, http.StatusOK, true, "", ""},
+		{"undeclared operation", "Undeclared", admin, http.StatusForbidden, false, identity.ReasonNoPermissionDeclared, ""},
 	}
 
 	for _, tt := range tests {
-		t.Run(tt.operation, func(t *testing.T) {
+		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
 			// A failing auditor must not change the outcome.
@@ -55,7 +70,13 @@ func TestAuthorize(t *testing.T) {
 			}
 
 			w := httptest.NewRecorder()
-			r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
+
+			ctx := t.Context()
+			if tt.principal != nil {
+				ctx = identity.WithPrincipal(ctx, tt.principal)
+			}
+
+			r := httptest.NewRequestWithContext(ctx, http.MethodGet, "/", nil)
 
 			if _, err := identity.Authorize(perms, auditor)(next, tt.operation)(r.Context(), w, r, nil); err != nil {
 				t.Fatalf("error = %v", err)
@@ -87,9 +108,32 @@ func TestAuthorize(t *testing.T) {
 				t.Errorf("audit event = %+v", e)
 			}
 
+			wantActor := uuid.Nil
+			if tt.principal != nil {
+				wantActor = tt.principal.UserID
+			}
+
+			if e.ActorID != wantActor {
+				t.Errorf("audit actor = %s, want %s", e.ActorID, wantActor)
+			}
+
 			if err := e.Validate(); err != nil {
 				t.Errorf("event is invalid: %v", err)
 			}
 		})
+	}
+}
+
+func TestRoles(t *testing.T) {
+	t.Parallel()
+
+	if !identity.RoleExists(identity.RoleAdministrator) || identity.RoleExists("superuser") {
+		t.Error("RoleExists is wrong")
+	}
+
+	// An unknown role (e.g. removed from code but still assigned) grants nothing.
+	p := identity.NewPrincipal(uuid.Nil, "", "", []string{"retired_role"})
+	if len(p.Permissions()) != 0 {
+		t.Errorf("unknown role granted %v", p.Permissions())
 	}
 }

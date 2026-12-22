@@ -1,6 +1,6 @@
 # 3. Transactional outbox and audit trail
 
-- Status: Proposed
+- Status: Accepted (2026-12-22)
 - Date proposed: 2026-12-22
 
 ## Context

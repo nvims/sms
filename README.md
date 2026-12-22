@@ -81,10 +81,43 @@ health probe: the image has no shell or curl.
 | `SMS_DATABASE_URL` | yes      |         | PostgreSQL URL. Use `sslmode=verify-full` anywhere but loopback. |
 | `SMS_HTTP_ADDR`    | no       | `:8080` | Address the HTTP server listens on.        |
 | `SMS_LOG_LEVEL`    | no       | `info`  | `debug`, `info`, `warn` or `error`.        |
+| `SMS_PUBLIC_URL`   | for sign-in |      | The URL people use, e.g. `https://sms.rto.edu.au`. |
+| `SMS_OIDC_ISSUER`  | for sign-in |      | The identity provider: `https://accounts.google.com`, or `https://login.microsoftonline.com/<tenant-id>/v2.0` for Entra. |
+| `SMS_OIDC_CLIENT_ID`, `SMS_OIDC_CLIENT_SECRET` | for sign-in | | The OAuth client registered with the provider. |
+| `SMS_OIDC_HOSTED_DOMAIN` | for Google | | The RTO's Workspace domain; only its accounts may sign in. |
+| `SMS_OIDC_ALLOW_ANY_GOOGLE_ACCOUNT` | no | `false` | Development only: accept any Google account instead of a domain. |
 
 The service exits at startup with a message naming every missing or invalid
 variable. Logs are JSON on standard output, with UTC timestamps and a
 `request_id` on every request (also returned in the `X-Request-ID` header).
+
+### Signing in
+
+Sign-in is OpenID Connect against the RTO's identity provider (ADR 0004).
+Without the `SMS_OIDC_*` settings the SMS runs with sign-in disabled.
+
+To try it locally with Google:
+
+1. In Google Cloud, create an OAuth client of type **Web application** with
+   the authorised redirect URI `http://localhost:8080/auth/callback`.
+2. In your `.env` (never committed), set `SMS_PUBLIC_URL=http://localhost:8080`,
+   `SMS_OIDC_ISSUER=https://accounts.google.com`, the client ID and secret,
+   and either your Workspace domain in `SMS_OIDC_HOSTED_DOMAIN` or, for an
+   ordinary Google account, `SMS_OIDC_ALLOW_ANY_GOOGLE_ACCOUNT=true`.
+3. Run the server as above and open `http://localhost:8080/auth/login`
+   (use `localhost`, not `127.0.0.1`, so the cookies match).
+4. You land on `/me`, signed in but with no roles. Give yourself one:
+
+   ```sh
+   go run ./cmd/sms users       # find your issuer and subject
+   go run ./cmd/sms roles grant https://accounts.google.com <subject> administrator
+   ```
+
+   With containers, use `docker compose run --rm app users` and so on.
+
+Sign out with `curl -X POST` or a form to `/auth/logout`. Automated tests use
+an in-process fake identity provider instead of Google, so they need no
+accounts or network.
 
 ## Checks and tests
 

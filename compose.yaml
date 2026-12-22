@@ -34,6 +34,13 @@ services:
       # Inside the compose network the database is reachable as "db".
       SMS_DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}?sslmode=disable
       SMS_LOG_LEVEL: ${SMS_LOG_LEVEL:-info}
+      # Sign-in, from .env. Blank disables it.
+      SMS_PUBLIC_URL: ${SMS_PUBLIC_URL:-}
+      SMS_OIDC_ISSUER: ${SMS_OIDC_ISSUER:-}
+      SMS_OIDC_CLIENT_ID: ${SMS_OIDC_CLIENT_ID:-}
+      SMS_OIDC_CLIENT_SECRET: ${SMS_OIDC_CLIENT_SECRET:-}
+      SMS_OIDC_HOSTED_DOMAIN: ${SMS_OIDC_HOSTED_DOMAIN:-}
+      SMS_OIDC_ALLOW_ANY_GOOGLE_ACCOUNT: ${SMS_OIDC_ALLOW_ANY_GOOGLE_ACCOUNT:-}
     ports:
       # Loopback only. Use a TLS-terminating reverse proxy to expose it.
       - "127.0.0.1:8080:8080"
