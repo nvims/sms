@@ -1,6 +1,6 @@
 # 5. Sessions, login state and roles: implementation
 
-- Status: Proposed
+- Status: Accepted (2026-12-22)
 - Date proposed: 2026-12-22
 
 ## Context
