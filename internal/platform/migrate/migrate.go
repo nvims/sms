@@ -4,7 +4,12 @@
 // applied in order. They run only through the explicit `sms migrate`
 // command, never automatically at startup. A PostgreSQL advisory lock stops
 // two migration runs from overlapping.
+//
+// sqlc reads the schema from these migrations, so the go:generate line that
+// regenerates every module's query code (see sqlc.yaml) lives here.
 package migrate
+
+//go:generate go tool sqlc generate -f ../../../sqlc.yaml
 
 import (
 	"context"
