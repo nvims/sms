@@ -19,7 +19,8 @@ const (
 	EnvLogLevel    = "SMS_LOG_LEVEL"
 
 	// EnvPublicURL is the URL people use to reach the SMS, e.g.
-	// https://sms.example.edu.au. The OIDC redirect URL is derived from it.
+	// https://sms.example.edu.au. The OIDC redirect URL and the passkey
+	// relying party (break-glass administrator) are derived from it.
 	EnvPublicURL = "SMS_PUBLIC_URL"
 
 	EnvOIDCIssuer       = "SMS_OIDC_ISSUER"
@@ -47,13 +48,16 @@ type Config struct {
 	DatabaseURL string
 	HTTPAddr    string
 	LogLevel    slog.Level
+	// PublicURL has no trailing slash. Empty when not set; sign-in and the
+	// break-glass administrator both need it.
+	PublicURL string
 	// OIDC is nil when sign-in is not configured.
 	OIDC *OIDC
 }
 
 // OIDC configures sign-in through the RTO's identity provider.
 type OIDC struct {
-	// PublicURL has no trailing slash.
+	// PublicURL is Config.PublicURL, from which the redirect URL is derived.
 	PublicURL string
 	Issuer    string
 	ClientID  string
@@ -80,7 +84,8 @@ func (o OIDC) LogValue() slog.Value { return slog.StringValue(o.String()) }
 
 // String hides secrets so a Config can never leak them into logs.
 func (c Config) String() string {
-	return fmt.Sprintf("Config{DatabaseURL:[redacted] HTTPAddr:%q LogLevel:%s OIDC:%t}", c.HTTPAddr, c.LogLevel, c.OIDC != nil)
+	return fmt.Sprintf("Config{DatabaseURL:[redacted] HTTPAddr:%q LogLevel:%s PublicURL:%q OIDC:%t}",
+		c.HTTPAddr, c.LogLevel, c.PublicURL, c.OIDC != nil)
 }
 
 // LogValue implements slog.LogValuer so structured logging also redacts.
@@ -88,12 +93,12 @@ func (c Config) LogValue() slog.Value {
 	attrs := []slog.Attr{
 		slog.String("http_addr", c.HTTPAddr),
 		slog.String("log_level", c.LogLevel.String()),
+		slog.String("public_url", c.PublicURL),
 		slog.Bool("sign_in_configured", c.OIDC != nil),
 	}
 
 	if c.OIDC != nil {
 		attrs = append(attrs,
-			slog.String("public_url", c.OIDC.PublicURL),
 			slog.String("oidc_issuer", c.OIDC.Issuer),
 			slog.String("oidc_hosted_domain", c.OIDC.HostedDomain),
 			slog.Bool("oidc_allow_any_google_account", c.OIDC.AllowAnyGoogleAccount))
@@ -130,7 +135,14 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 	}
 
-	oidc, oidcErrs := loadOIDC(get)
+	cfg.PublicURL = strings.TrimRight(get(EnvPublicURL), "/")
+	if cfg.PublicURL != "" {
+		if err := checkURL(cfg.PublicURL, true); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", EnvPublicURL, err))
+		}
+	}
+
+	oidc, oidcErrs := loadOIDC(get, cfg.PublicURL)
 	cfg.OIDC = oidc
 	errs = append(errs, oidcErrs...)
 
@@ -141,11 +153,12 @@ func Load(getenv func(string) string) (Config, error) {
 	return cfg, nil
 }
 
-// loadOIDC returns nil when none of the sign-in variables is set. Once any
-// is set, the required ones must all be set and valid.
-func loadOIDC(get func(string) string) (*OIDC, []error) {
+// loadOIDC returns nil when none of the SMS_OIDC_* variables is set. Once
+// any is set, the required ones, and SMS_PUBLIC_URL, must all be set and
+// valid. (publicURL alone is not sign-in: the break-glass administrator
+// uses it too.)
+func loadOIDC(get func(string) string, publicURL string) (*OIDC, []error) {
 	o := OIDC{
-		PublicURL:    strings.TrimRight(get(EnvPublicURL), "/"),
 		Issuer:       get(EnvOIDCIssuer),
 		ClientID:     get(EnvOIDCClientID),
 		ClientSecret: get(EnvOIDCClientSecret),
@@ -157,6 +170,8 @@ func loadOIDC(get func(string) string) (*OIDC, []error) {
 		return nil, nil
 	}
 
+	o.PublicURL = publicURL
+
 	var errs []error
 
 	required := map[string]string{
@@ -166,12 +181,6 @@ func loadOIDC(get func(string) string) (*OIDC, []error) {
 	for _, k := range []string{EnvPublicURL, EnvOIDCIssuer, EnvOIDCClientID, EnvOIDCClientSecret} {
 		if required[k] == "" {
 			errs = append(errs, fmt.Errorf("%s is required when sign-in is configured", k))
-		}
-	}
-
-	if o.PublicURL != "" {
-		if err := checkURL(o.PublicURL, true); err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", EnvPublicURL, err))
 		}
 	}
 

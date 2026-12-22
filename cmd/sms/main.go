@@ -8,6 +8,8 @@
 //	sms users                                   list users and their roles
 //	sms roles grant <issuer> <subject> <role>   give a user a role
 //	sms roles revoke <issuer> <subject> <role>  take a role away
+//	sms breakglass enrol                        print a one-time link to register a break-glass passkey
+//	sms breakglass reset                        remove every break-glass passkey and end its sessions
 //
 // Configuration comes only from environment variables; see
 // internal/platform/config.
@@ -48,7 +50,13 @@ commands:
   users                                   list users and their roles
   roles grant <issuer> <subject> <role>   give a user a role (they need not have signed in yet)
   roles revoke <issuer> <subject> <role>  take a role away
+  breakglass enrol                        print a one-time link (15 minutes) to register a break-glass passkey
+  breakglass reset                        remove every break-glass passkey and end its sessions
 `
+
+// maxRequestBody caps every request body. The largest legitimate one is a
+// passkey registration, a few kilobytes.
+const maxRequestBody = 64 << 10
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -68,6 +76,8 @@ func validArgs(args []string) bool {
 		}
 	case len(args) == 5 && args[0] == "roles":
 		return args[1] == "grant" || args[1] == "revoke"
+	case len(args) == 2 && args[0] == "breakglass":
+		return args[1] == "enrol" || args[1] == "reset"
 	}
 
 	return false
@@ -114,7 +124,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 
 	// Administration commands print a table on stdout, so logs go to stderr.
 	logOut := stdout
-	if cmd == "users" || cmd == "roles" {
+	if cmd == "users" || cmd == "roles" || cmd == "breakglass" {
 		logOut = stderr
 	}
 
@@ -129,6 +139,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		err = runUsers(ctx, cfg, log, stdout)
 	case "roles":
 		err = runRoles(ctx, cfg, log, stdout, args[1] == "grant", args[2], args[3], args[4]) //nolint:gosec // validArgs guarantees five arguments
+	case "breakglass":
+		err = runBreakGlass(ctx, cfg, log, stdout, args[1]) //nolint:gosec // validArgs guarantees two arguments
 	}
 
 	if err != nil {
@@ -152,7 +164,7 @@ func runMigrate(ctx context.Context, cfg config.Config, log *slog.Logger) error 
 
 // identityOptions maps the configuration onto the identity service.
 func identityOptions(cfg config.Config) identity.Options {
-	var opts identity.Options
+	opts := identity.Options{PublicURL: cfg.PublicURL}
 
 	if o := cfg.OIDC; o != nil {
 		opts.OIDC = &identity.OIDCOptions{
@@ -184,6 +196,10 @@ func runServe(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 
 	auditor := audit.New(pool, log)
 	ids := identity.New(pool, auditor, log, identityOptions(cfg))
+
+	if err := ids.BreakGlassAvailable(); err != nil {
+		log.WarnContext(ctx, "break-glass administrator unavailable", slog.Any("reason", err))
+	}
 
 	// The outbox relay delivers events between modules (ADR 0003).
 	relay := outbox.NewRelay(pool, log, outbox.Options{})
@@ -278,6 +294,42 @@ func runRoles(ctx context.Context, cfg config.Config, log *slog.Logger, out io.W
 	return nil
 }
 
+func runBreakGlass(ctx context.Context, cfg config.Config, log *slog.Logger, out io.Writer, action string) error {
+	pool, err := database.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err //nolint:wrapcheck // already describes itself
+	}
+	defer pool.Close()
+
+	ids := identity.New(pool, audit.New(pool, log), log, identityOptions(cfg))
+
+	if action == "reset" {
+		n, err := ids.ResetBreakGlass(ctx)
+		if err != nil {
+			return err //nolint:wrapcheck // describes itself
+		}
+
+		_, _ = fmt.Fprintf(out, "removed %d break-glass passkey(s), pending enrolment links and sessions\n", n)
+
+		return nil
+	}
+
+	link, expires, err := ids.EnrolBreakGlass(ctx)
+	if err != nil {
+		return err //nolint:wrapcheck // describes itself
+	}
+
+	_, _ = fmt.Fprintf(out, `Open this link in a browser to register a break-glass passkey.
+It works once and expires at %s (15 minutes). Treat it like a password.
+
+%s
+
+Then sign in at %s/break-glass when the identity provider is unavailable.
+`, expires.UTC().Format(time.RFC3339), link, cfg.PublicURL)
+
+	return nil
+}
+
 func dash(s string) string {
 	if s == "" {
 		return "-"
@@ -319,6 +371,7 @@ func newHandler(db health.Pinger, ids *identity.Service, auditor identity.Audito
 	})
 
 	h := ids.SessionMiddleware(routes)
+	h = http.MaxBytesHandler(h, maxRequestBody)
 	// Refuses unsafe (POST, PUT, DELETE...) cross-origin browser requests,
 	// using Sec-Fetch-Site or Origin. Go's standard library implementation.
 	h = http.NewCrossOriginProtection().Handler(h)

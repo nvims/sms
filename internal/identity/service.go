@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/oauth2"
 
@@ -21,6 +22,8 @@ import (
 const (
 	SessionCookie = "__Host-sms_session"
 	LoginCookie   = "__Host-sms_login"
+	// PasskeyCookie ties a passkey ceremony to the browser that began it.
+	PasskeyCookie = "__Host-sms_passkey" //nolint:gosec // a cookie name, not a credential
 )
 
 const (
@@ -47,6 +50,10 @@ type Options struct {
 	// OIDC is nil when sign-in is not configured: the sign-in endpoints then
 	// answer 503, and existing sessions keep working.
 	OIDC *OIDCOptions
+	// PublicURL is the URL people use to reach the SMS. The break-glass
+	// administrator's passkeys are bound to it (its host is the WebAuthn
+	// relying party ID). Empty disables the break-glass endpoints.
+	PublicURL string
 	// SessionTTL is the absolute session lifetime; IdleTimeout ends a
 	// session that has not been used for that long.
 	SessionTTL  time.Duration
@@ -70,6 +77,12 @@ type Service struct {
 	mu       sync.Mutex
 	oauth    *oauth2.Config
 	verifier *oidc.IDTokenVerifier
+
+	// webauthn is nil when the break-glass administrator is unavailable;
+	// passkeyErr then says why.
+	webauthn   *webauthn.WebAuthn
+	rpID       string
+	passkeyErr error
 }
 
 // New returns the identity service.
@@ -90,8 +103,15 @@ func New(pool *pgxpool.Pool, auditor Auditor, log *slog.Logger, opts Options) *S
 		opts.HTTPClient = &http.Client{Timeout: providerTimeout}
 	}
 
-	return &Service{pool: pool, q: identitydb.New(pool), auditor: auditor, log: log, opts: opts}
+	s := &Service{pool: pool, q: identitydb.New(pool), auditor: auditor, log: log, opts: opts}
+	s.webauthn, s.rpID, s.passkeyErr = newWebAuthn(opts.PublicURL)
+
+	return s
 }
+
+// BreakGlassAvailable reports whether the break-glass administrator can be
+// used, and if not, why.
+func (s *Service) BreakGlassAvailable() error { return s.passkeyErr }
 
 // newToken returns a random token for a cookie and the SHA-256 hash that is
 // stored in its place.

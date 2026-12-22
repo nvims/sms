@@ -81,7 +81,7 @@ health probe: the image has no shell or curl.
 | `SMS_DATABASE_URL` | yes      |         | PostgreSQL URL. Use `sslmode=verify-full` anywhere but loopback. |
 | `SMS_HTTP_ADDR`    | no       | `:8080` | Address the HTTP server listens on.        |
 | `SMS_LOG_LEVEL`    | no       | `info`  | `debug`, `info`, `warn` or `error`.        |
-| `SMS_PUBLIC_URL`   | for sign-in |      | The URL people use, e.g. `https://sms.rto.edu.au`. |
+| `SMS_PUBLIC_URL`   | for sign-in and break-glass |  | The URL people use, e.g. `https://sms.rto.edu.au`. Must be a host name, not an IP address. |
 | `SMS_OIDC_ISSUER`  | for sign-in |      | The identity provider: `https://accounts.google.com`, or `https://login.microsoftonline.com/<tenant-id>/v2.0` for Entra. |
 | `SMS_OIDC_CLIENT_ID`, `SMS_OIDC_CLIENT_SECRET` | for sign-in | | The OAuth client registered with the provider. |
 | `SMS_OIDC_HOSTED_DOMAIN` | for Google | | The RTO's Workspace domain; only its accounts may sign in. |
@@ -118,6 +118,28 @@ To try it locally with Google:
 Sign out with `curl -X POST` or a form to `/auth/logout`. Automated tests use
 an in-process fake identity provider instead of Google, so they need no
 accounts or network.
+
+### Break-glass administrator
+
+When the identity provider is down or misconfigured, the break-glass
+administrator can still sign in, with a passkey (ADR 0006). It needs only
+`SMS_PUBLIC_URL`. Set it up before you need it:
+
+```sh
+go run ./cmd/sms breakglass enrol      # or: docker compose run --rm app breakglass enrol
+```
+
+This prints a one-time link, valid for 15 minutes. Open it in a browser, on
+the same host name as `SMS_PUBLIC_URL`, and create a passkey with a security
+key or device that asks for a PIN or biometric. Run it again to add a second
+passkey, and keep one somewhere safe. In an emergency, sign in at
+`/break-glass`. The session lasts at most an hour, and every use is logged
+and audited.
+
+If a passkey is lost or stolen, `sms breakglass reset` removes every
+break-glass passkey and ends its sessions; then enrol again. Changing the
+host name in `SMS_PUBLIC_URL` also means enrolling again. Tests use a
+software passkey (`internal/platform/passkeytest`), not real devices.
 
 ## Checks and tests
 

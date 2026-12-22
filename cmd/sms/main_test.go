@@ -28,6 +28,9 @@ func TestRunUsage(t *testing.T) {
 		{[]string{"serve", "extra"}, 2},
 		{[]string{"roles", "grant", "only-issuer"}, 2},
 		{[]string{"roles", "promote", "i", "s", "administrator"}, 2},
+		{[]string{"breakglass"}, 2},
+		{[]string{"breakglass", "enroll"}, 2}, // Australian spelling: enrol
+		{[]string{"breakglass", "enrol", "extra"}, 2},
 		{[]string{"help"}, 0},
 	}
 

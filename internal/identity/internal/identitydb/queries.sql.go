@@ -12,12 +12,46 @@ import (
 	"github.com/google/uuid"
 )
 
+const countPasskeys = `-- name: CountPasskeys :one
+SELECT count(*) FROM identity.passkeys WHERE rp_id = $1 AND user_id = $2
+`
+
+type CountPasskeysParams struct {
+	RpID   string
+	UserID uuid.UUID
+}
+
+func (q *Queries) CountPasskeys(ctx context.Context, arg CountPasskeysParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countPasskeys, arg.RpID, arg.UserID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteExpiredLoginAttempts = `-- name: DeleteExpiredLoginAttempts :exec
 DELETE FROM identity.login_attempts WHERE expires_at <= now()
 `
 
 func (q *Queries) DeleteExpiredLoginAttempts(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, deleteExpiredLoginAttempts)
+	return err
+}
+
+const deleteExpiredPasskeyCeremonies = `-- name: DeleteExpiredPasskeyCeremonies :exec
+DELETE FROM identity.passkey_ceremonies WHERE expires_at <= now()
+`
+
+func (q *Queries) DeleteExpiredPasskeyCeremonies(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteExpiredPasskeyCeremonies)
+	return err
+}
+
+const deleteExpiredPasskeyEnrolments = `-- name: DeleteExpiredPasskeyEnrolments :exec
+DELETE FROM identity.passkey_enrolments WHERE expires_at <= now()
+`
+
+func (q *Queries) DeleteExpiredPasskeyEnrolments(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteExpiredPasskeyEnrolments)
 	return err
 }
 
@@ -44,6 +78,63 @@ func (q *Queries) DeleteStaleSessions(ctx context.Context, idleSeconds float64) 
 	return err
 }
 
+const deleteUserPasskeyCeremonies = `-- name: DeleteUserPasskeyCeremonies :exec
+DELETE FROM identity.passkey_ceremonies WHERE user_id = $1
+`
+
+func (q *Queries) DeleteUserPasskeyCeremonies(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteUserPasskeyCeremonies, userID)
+	return err
+}
+
+const deleteUserPasskeyEnrolments = `-- name: DeleteUserPasskeyEnrolments :execrows
+DELETE FROM identity.passkey_enrolments WHERE user_id = $1
+`
+
+func (q *Queries) DeleteUserPasskeyEnrolments(ctx context.Context, userID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUserPasskeyEnrolments, userID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteUserPasskeys = `-- name: DeleteUserPasskeys :many
+DELETE FROM identity.passkeys WHERE user_id = $1 RETURNING id
+`
+
+func (q *Queries) DeleteUserPasskeys(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, deleteUserPasskeys, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteUserSessions = `-- name: DeleteUserSessions :execrows
+DELETE FROM identity.sessions WHERE user_id = $1
+`
+
+func (q *Queries) DeleteUserSessions(ctx context.Context, userID uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUserSessions, userID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const ensureUser = `-- name: EnsureUser :one
 INSERT INTO identity.users (id, issuer, subject)
 VALUES ($1, $2, $3)
@@ -60,6 +151,24 @@ type EnsureUserParams struct {
 // For granting a role before the person's first sign-in.
 func (q *Queries) EnsureUser(ctx context.Context, arg EnsureUserParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, ensureUser, arg.ID, arg.Issuer, arg.Subject)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const findUser = `-- name: FindUser :one
+
+SELECT id FROM identity.users WHERE issuer = $1 AND subject = $2
+`
+
+type FindUserParams struct {
+	Issuer  string
+	Subject string
+}
+
+// Break-glass administrator (ADR 0006).
+func (q *Queries) FindUser(ctx context.Context, arg FindUserParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, findUser, arg.Issuer, arg.Subject)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
@@ -106,6 +215,98 @@ func (q *Queries) InsertLoginAttempt(ctx context.Context, arg InsertLoginAttempt
 	return err
 }
 
+const insertPasskey = `-- name: InsertPasskey :exec
+INSERT INTO identity.passkeys (
+    id, user_id, rp_id, credential_id, public_key, attestation_type, attestation_format,
+    transports, aaguid, sign_count, attachment, flags
+) VALUES (
+    $1, $2, $3, $4, $5,
+    $6, $7, $8, $9,
+    $10, $11, $12
+)
+`
+
+type InsertPasskeyParams struct {
+	ID                uuid.UUID
+	UserID            uuid.UUID
+	RpID              string
+	CredentialID      []byte
+	PublicKey         []byte
+	AttestationType   string
+	AttestationFormat string
+	Transports        []string
+	Aaguid            []byte
+	SignCount         int64
+	Attachment        string
+	Flags             int16
+}
+
+func (q *Queries) InsertPasskey(ctx context.Context, arg InsertPasskeyParams) error {
+	_, err := q.db.Exec(ctx, insertPasskey,
+		arg.ID,
+		arg.UserID,
+		arg.RpID,
+		arg.CredentialID,
+		arg.PublicKey,
+		arg.AttestationType,
+		arg.AttestationFormat,
+		arg.Transports,
+		arg.Aaguid,
+		arg.SignCount,
+		arg.Attachment,
+		arg.Flags,
+	)
+	return err
+}
+
+const insertPasskeyCeremony = `-- name: InsertPasskeyCeremony :exec
+INSERT INTO identity.passkey_ceremonies (state_hash, kind, user_id, enrolment_hash, session_data, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6)
+`
+
+type InsertPasskeyCeremonyParams struct {
+	StateHash     []byte
+	Kind          string
+	UserID        uuid.UUID
+	EnrolmentHash []byte
+	SessionData   []byte
+	ExpiresAt     time.Time
+}
+
+func (q *Queries) InsertPasskeyCeremony(ctx context.Context, arg InsertPasskeyCeremonyParams) error {
+	_, err := q.db.Exec(ctx, insertPasskeyCeremony,
+		arg.StateHash,
+		arg.Kind,
+		arg.UserID,
+		arg.EnrolmentHash,
+		arg.SessionData,
+		arg.ExpiresAt,
+	)
+	return err
+}
+
+const insertPasskeyEnrolment = `-- name: InsertPasskeyEnrolment :exec
+INSERT INTO identity.passkey_enrolments (token_hash, id, user_id, expires_at)
+VALUES ($1, $2, $3, $4)
+`
+
+type InsertPasskeyEnrolmentParams struct {
+	TokenHash []byte
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	ExpiresAt time.Time
+}
+
+func (q *Queries) InsertPasskeyEnrolment(ctx context.Context, arg InsertPasskeyEnrolmentParams) error {
+	_, err := q.db.Exec(ctx, insertPasskeyEnrolment,
+		arg.TokenHash,
+		arg.ID,
+		arg.UserID,
+		arg.ExpiresAt,
+	)
+	return err
+}
+
 const insertSession = `-- name: InsertSession :exec
 INSERT INTO identity.sessions (token_hash, user_id, expires_at)
 VALUES ($1, $2, $3)
@@ -120,6 +321,65 @@ type InsertSessionParams struct {
 func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) error {
 	_, err := q.db.Exec(ctx, insertSession, arg.TokenHash, arg.UserID, arg.ExpiresAt)
 	return err
+}
+
+const listPasskeys = `-- name: ListPasskeys :many
+SELECT id, credential_id, public_key, attestation_type, attestation_format, transports,
+       aaguid, sign_count, clone_warning, attachment, flags
+FROM identity.passkeys
+WHERE rp_id = $1 AND user_id = $2
+ORDER BY created_at, id
+`
+
+type ListPasskeysParams struct {
+	RpID   string
+	UserID uuid.UUID
+}
+
+type ListPasskeysRow struct {
+	ID                uuid.UUID
+	CredentialID      []byte
+	PublicKey         []byte
+	AttestationType   string
+	AttestationFormat string
+	Transports        []string
+	Aaguid            []byte
+	SignCount         int64
+	CloneWarning      bool
+	Attachment        string
+	Flags             int16
+}
+
+func (q *Queries) ListPasskeys(ctx context.Context, arg ListPasskeysParams) ([]ListPasskeysRow, error) {
+	rows, err := q.db.Query(ctx, listPasskeys, arg.RpID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPasskeysRow
+	for rows.Next() {
+		var i ListPasskeysRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CredentialID,
+			&i.PublicKey,
+			&i.AttestationType,
+			&i.AttestationFormat,
+			&i.Transports,
+			&i.Aaguid,
+			&i.SignCount,
+			&i.CloneWarning,
+			&i.Attachment,
+			&i.Flags,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listUsers = `-- name: ListUsers :many
@@ -198,6 +458,19 @@ func (q *Queries) LookupSession(ctx context.Context, arg LookupSessionParams) (L
 	return i, err
 }
 
+const peekPasskeyEnrolment = `-- name: PeekPasskeyEnrolment :one
+SELECT user_id FROM identity.passkey_enrolments
+WHERE token_hash = $1 AND expires_at > now()
+`
+
+// Checks a link without using it up: it is used up when the passkey is saved.
+func (q *Queries) PeekPasskeyEnrolment(ctx context.Context, tokenHash []byte) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, peekPasskeyEnrolment, tokenHash)
+	var user_id uuid.UUID
+	err := row.Scan(&user_id)
+	return user_id, err
+}
+
 const revokeRole = `-- name: RevokeRole :execrows
 DELETE FROM identity.role_assignments WHERE user_id = $1 AND role = $2
 `
@@ -234,6 +507,50 @@ func (q *Queries) TakeLoginAttempt(ctx context.Context, stateHash []byte) (TakeL
 	return i, err
 }
 
+const takePasskeyCeremony = `-- name: TakePasskeyCeremony :one
+DELETE FROM identity.passkey_ceremonies
+WHERE state_hash = $1 AND kind = $2 AND expires_at > now()
+RETURNING user_id, enrolment_hash, session_data
+`
+
+type TakePasskeyCeremonyParams struct {
+	StateHash []byte
+	Kind      string
+}
+
+type TakePasskeyCeremonyRow struct {
+	UserID        uuid.UUID
+	EnrolmentHash []byte
+	SessionData   []byte
+}
+
+// Single use: the row is deleted as it is read.
+func (q *Queries) TakePasskeyCeremony(ctx context.Context, arg TakePasskeyCeremonyParams) (TakePasskeyCeremonyRow, error) {
+	row := q.db.QueryRow(ctx, takePasskeyCeremony, arg.StateHash, arg.Kind)
+	var i TakePasskeyCeremonyRow
+	err := row.Scan(&i.UserID, &i.EnrolmentHash, &i.SessionData)
+	return i, err
+}
+
+const takePasskeyEnrolment = `-- name: TakePasskeyEnrolment :one
+DELETE FROM identity.passkey_enrolments
+WHERE token_hash = $1 AND expires_at > now()
+RETURNING id, user_id
+`
+
+type TakePasskeyEnrolmentRow struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+// Single use: the row is deleted as it is read.
+func (q *Queries) TakePasskeyEnrolment(ctx context.Context, tokenHash []byte) (TakePasskeyEnrolmentRow, error) {
+	row := q.db.QueryRow(ctx, takePasskeyEnrolment, tokenHash)
+	var i TakePasskeyEnrolmentRow
+	err := row.Scan(&i.ID, &i.UserID)
+	return i, err
+}
+
 const touchSession = `-- name: TouchSession :exec
 UPDATE identity.sessions SET last_seen_at = now()
 WHERE token_hash = $1 AND last_seen_at < now() - interval '1 minute'
@@ -242,6 +559,37 @@ WHERE token_hash = $1 AND last_seen_at < now() - interval '1 minute'
 // Writes at most once a minute per session.
 func (q *Queries) TouchSession(ctx context.Context, tokenHash []byte) error {
 	_, err := q.db.Exec(ctx, touchSession, tokenHash)
+	return err
+}
+
+const updatePasskeyAfterUse = `-- name: UpdatePasskeyAfterUse :exec
+UPDATE identity.passkeys
+SET sign_count = $1,
+    clone_warning = $2,
+    flags = $3,
+    last_used_at = CASE WHEN $4::boolean THEN now() ELSE last_used_at END
+WHERE rp_id = $5 AND credential_id = $6
+`
+
+type UpdatePasskeyAfterUseParams struct {
+	SignCount    int64
+	CloneWarning bool
+	Flags        int16
+	Used         bool
+	RpID         string
+	CredentialID []byte
+}
+
+// Written back after every sign-in, as WebAuthn requires.
+func (q *Queries) UpdatePasskeyAfterUse(ctx context.Context, arg UpdatePasskeyAfterUseParams) error {
+	_, err := q.db.Exec(ctx, updatePasskeyAfterUse,
+		arg.SignCount,
+		arg.CloneWarning,
+		arg.Flags,
+		arg.Used,
+		arg.RpID,
+		arg.CredentialID,
+	)
 	return err
 }
 
