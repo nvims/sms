@@ -1,10 +1,36 @@
-# sms
+# NVIMS Student Management System
 
-Open-source Student Management System for Australian RTOs, built for the VET
-Information Standard.
+Open-source (MIT) Student Management System for Australian registered
+training organisations (RTOs). It is built for the VET Information Standard
+and reports to NCVER's STARS through its APIs. RTOs host it themselves.
 
-Early development: use synthetic data only. Never put real student data in a
-development or test database.
+> **Early development.** Not ready for production. Use synthetic data only:
+> never put real student data in a development or test database.
+
+## Status
+
+Built so far: the platform (configuration, logging, database, migrations,
+HTTP server, health checks, container image), the transactional outbox and
+append-only audit trail, sign-in with OpenID Connect (Google Workspace or
+Microsoft Entra ID), server-side sessions and roles, and a break-glass
+administrator who signs in with a passkey.
+
+Not built yet: student, catalogue and enrolment records, the web interface
+beyond sign-in, STARS reporting, and the RTO install.
+
+## Documentation
+
+| Document | For |
+| -------- | --- |
+| This README | Running it locally, configuration and day-to-day development |
+| [docs/architecture.md](docs/architecture.md) | How the system is put together: modules, database, API, outbox |
+| [docs/security.md](docs/security.md) | Sign-in, sessions, roles, routes and permissions, audit events |
+| [docs/operations.md](docs/operations.md) | Deploying and running it: TLS, upgrades, backups, break-glass |
+| [docs/crypto-inventory.md](docs/crypto-inventory.md) | Every use of cryptography |
+| [docs/adr/](docs/adr/README.md) | Decision records: why things are the way they are |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute |
+| [SECURITY.md](SECURITY.md) | Reporting a vulnerability |
+| [CLAUDE.md](CLAUDE.md) | The project's rules: stack, architecture, security, working rules |
 
 ## Run it locally
 
@@ -57,7 +83,7 @@ Stop the server with Ctrl+C: it stops accepting connections and waits up to
 ### Run it in containers
 
 The same binary runs in a production-style image: distroless, static, non-root,
-about 26 MB. It runs in compose with a read-only filesystem and no Linux
+about 30 MB. It runs in compose with a read-only filesystem and no Linux
 capabilities. With `.env` in place (step 1):
 
 ```sh
@@ -139,7 +165,8 @@ and audited.
 If a passkey is lost or stolen, `sms breakglass reset` removes every
 break-glass passkey and ends its sessions; then enrol again. Changing the
 host name in `SMS_PUBLIC_URL` also means enrolling again. Tests use a
-software passkey (`internal/platform/passkeytest`), not real devices.
+software passkey (`internal/platform/passkeytest`), not real devices. The
+production runbook is in [docs/operations.md](docs/operations.md#the-break-glass-administrator).
 
 ## Checks and tests
 
@@ -161,7 +188,7 @@ Without that variable they are skipped locally; in CI they always run.
   `go generate ./...` and commit the output. Every operation must declare the
   permission it requires in `x-permission`; a test fails if one is missing.
 - **Database:** add a SQL file to `internal/platform/migrate/sql/`, numbered
-  after the last one (e.g. `00003_description.sql`), with `-- +goose Up` and
+  after the last one (e.g. `00005_description.sql`), with `-- +goose Up` and
   `-- +goose Down` sections.
 - **Queries:** write SQL in the owning package's `queries.sql`, list it in
   `sqlc.yaml`, then run `go generate ./...` (sqlc) and commit the output.
@@ -173,3 +200,24 @@ Without that variable they are skipped locally; in CI they always run.
   (sign-in, access denied, record viewed). For changes, write
   `audit.OutboxMessage` in the same transaction. Identifiers and codes only:
   never personal details.
+- **Roles and permissions:** define permissions and what each role grants in
+  `internal/identity/roles.go`, then name the permission in the operation's
+  `x-permission`. Update the tables in `docs/security.md`.
+- **Cryptography:** any new use gets a row in `docs/crypto-inventory.md`.
+
+## Commands
+
+| Command | Does |
+| ------- | ---- |
+| `sms serve` | Run the HTTP server and the outbox relay |
+| `sms migrate` | Apply pending database migrations, then exit |
+| `sms healthcheck` | Exit 0 if the local server answers `/healthz` (the container probe) |
+| `sms users` | List users and their roles |
+| `sms roles grant <issuer> <subject> <role>` | Give a user a role (they need not have signed in yet) |
+| `sms roles revoke <issuer> <subject> <role>` | Take a role away |
+| `sms breakglass enrol` | Print a one-time link (15 minutes) to register a break-glass passkey |
+| `sms breakglass reset` | Remove every break-glass passkey and end its sessions |
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
