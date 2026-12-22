@@ -24,3 +24,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+
+  # Dockerfile: the golang build image and the distroless runtime image.
+  # A Go version bump must also change the toolchain line in go.mod
+  # (make check enforces this).
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

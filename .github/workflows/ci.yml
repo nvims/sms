@@ -55,3 +55,38 @@ jobs:
         run: |
           go generate ./...
           git diff --exit-code || { echo "::error::Run 'go generate ./...' and commit the result."; exit 1; }
+
+  container:
+    name: container image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build image
+        run: docker compose --env-file example.env build app
+
+      - name: Image runs as non-root
+        run: |
+          user="$(docker image inspect -f '{{.Config.User}}' nvims-sms:dev)"
+          echo "user: $user"
+          [ "$user" = "nonroot:nonroot" ]
+
+      - name: Smoke test with compose
+        run: |
+          docker compose --env-file example.env up -d --wait db
+          docker compose --env-file example.env run --rm app migrate
+          docker compose --env-file example.env up -d --wait app
+          curl -fsS http://127.0.0.1:8080/healthz
+          curl -fsS http://127.0.0.1:8080/readyz
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose --env-file example.env logs
+
+      - name: Clean up
+        if: always()
+        run: docker compose --env-file example.env down -v

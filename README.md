@@ -54,6 +54,26 @@ Stop the server with Ctrl+C: it stops accepting connections and waits up to
 20 seconds for requests in flight. Stop the database with
 `docker compose down`; add `-v` to delete its data too.
 
+### Run it in containers
+
+The same binary runs in a production-style image: distroless, static, non-root,
+about 26 MB. It runs in compose with a read-only filesystem and no Linux
+capabilities. With `.env` in place (step 1):
+
+```sh
+docker compose build app                 # build the image (nvims-sms:dev)
+docker compose up -d --wait db
+docker compose run --rm app migrate      # migrations are always explicit
+docker compose up -d --wait app          # waits until the container is healthy
+curl -i http://127.0.0.1:8080/readyz
+docker compose logs -f app               # JSON logs
+docker compose down                      # stop; add -v to delete the data
+```
+
+The app container uses port 8080 too, so stop it before running
+`go run ./cmd/sms serve`. Inside the container, `sms healthcheck` is the
+health probe: the image has no shell or curl.
+
 ### Configuration
 
 | Variable           | Required | Default | Meaning                                    |

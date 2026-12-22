@@ -2,8 +2,9 @@
 //
 // Usage:
 //
-//	sms serve     run the HTTP server
-//	sms migrate   apply pending database migrations, then exit
+//	sms serve        run the HTTP server
+//	sms migrate      apply pending database migrations, then exit
+//	sms healthcheck  exit 0 if the local server answers /healthz (for containers)
 //
 // Configuration comes only from environment variables; see
 // internal/platform/config.
@@ -33,8 +34,9 @@ import (
 const usage = `usage: sms <command>
 
 commands:
-  serve     run the HTTP server
-  migrate   apply pending database migrations, then exit
+  serve        run the HTTP server
+  migrate      apply pending database migrations, then exit
+  healthcheck  exit 0 if the local server answers /healthz (for containers)
 `
 
 func main() {
@@ -55,7 +57,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 
 	cmd := args[0]
 	switch cmd {
-	case "serve", "migrate":
+	case "serve", "migrate", "healthcheck":
 	case "help", "-h", "--help":
 		_, _ = fmt.Fprint(stdout, usage)
 
@@ -72,6 +74,17 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		_, _ = fmt.Fprintf(stderr, "sms: %v\n", err)
 
 		return 1
+	}
+
+	if cmd == "healthcheck" {
+		// Plain output: this runs every few seconds as a container probe.
+		if err := runHealthcheck(ctx, cfg.HTTPAddr); err != nil {
+			_, _ = fmt.Fprintf(stderr, "sms: healthcheck: %v\n", err)
+
+			return 1
+		}
+
+		return 0
 	}
 
 	log := logging.New(stdout, cfg.LogLevel)
