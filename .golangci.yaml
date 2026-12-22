@@ -1,0 +1,80 @@
+# golangci-lint v2 configuration.
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - bodyclose
+    - depguard
+    - errorlint
+    - gosec
+    - misspell
+    - noctx
+    - rowserrcheck
+    - sqlclosecheck
+  settings:
+    misspell:
+      locale: UK # Australian English: enrolment, catalogue, organisation
+    depguard:
+      # Modular monolith boundaries (see CLAUDE.md, "Architecture rules").
+      # Each module in internal/<module>/ exposes its public Go interface from
+      # the package at internal/<module>. Everything beneath it is internal to
+      # that module: only code inside the module may import it.
+      # depguard matches deny entries by prefix, so the trailing slash denies
+      # subpackages while leaving the module's root package importable.
+      rules:
+        platform-internals:
+          files: ["$all", "!**/internal/platform/**"]
+          deny:
+            - pkg: github.com/nvims/sms/internal/platform/
+              desc: "internals of the platform module; use the public API in package internal/platform"
+        identity-internals:
+          files: ["$all", "!**/internal/identity/**"]
+          deny:
+            - pkg: github.com/nvims/sms/internal/identity/
+              desc: "internals of the identity module; use the public API in package internal/identity"
+        audit-internals:
+          files: ["$all", "!**/internal/audit/**"]
+          deny:
+            - pkg: github.com/nvims/sms/internal/audit/
+              desc: "internals of the audit module; use the public API in package internal/audit"
+        students-internals:
+          files: ["$all", "!**/internal/students/**"]
+          deny:
+            - pkg: github.com/nvims/sms/internal/students/
+              desc: "internals of the students module; use the public API in package internal/students"
+        catalogue-internals:
+          files: ["$all", "!**/internal/catalogue/**"]
+          deny:
+            - pkg: github.com/nvims/sms/internal/catalogue/
+              desc: "internals of the catalogue module; use the public API in package internal/catalogue"
+        enrolments-internals:
+          files: ["$all", "!**/internal/enrolments/**"]
+          deny:
+            - pkg: github.com/nvims/sms/internal/enrolments/
+              desc: "internals of the enrolments module; use the public API in package internal/enrolments"
+        platform-no-modules:
+          files: ["**/internal/platform/**"]
+          deny:
+            - pkg: github.com/nvims/sms/internal/identity
+              desc: "platform is shared infrastructure and must not depend on business modules"
+            - pkg: github.com/nvims/sms/internal/audit
+              desc: "platform is shared infrastructure and must not depend on business modules"
+            - pkg: github.com/nvims/sms/internal/students
+              desc: "platform is shared infrastructure and must not depend on business modules"
+            - pkg: github.com/nvims/sms/internal/catalogue
+              desc: "platform is shared infrastructure and must not depend on business modules"
+            - pkg: github.com/nvims/sms/internal/enrolments
+              desc: "platform is shared infrastructure and must not depend on business modules"
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/nvims/sms
