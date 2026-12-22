@@ -72,7 +72,7 @@ func newSignInEnv(t *testing.T, hostedDomain string) *signInEnv {
 		HostedDomain: hostedDomain,
 	}, Pages: pages})
 
-	h, err := newHandler(pool, ids, pages, auditor, log)
+	h, err := newHandler(pool, ids, pages, auditor, testLimits(), log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -455,7 +455,7 @@ func TestIntegrationSignInNotConfigured(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	auditor := audit.New(pool, log)
 
-	h, err := newHandler(pool, identity.New(pool, auditor, log, identity.Options{}), testRenderer(false), auditor, log)
+	h, err := newHandler(pool, identity.New(pool, auditor, log, identity.Options{}), testRenderer(false), auditor, testLimits(), log)
 	if err != nil {
 		t.Fatal(err)
 	}

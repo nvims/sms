@@ -10,10 +10,12 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nvims/sms/internal/audit"
 	"github.com/nvims/sms/internal/identity"
 	"github.com/nvims/sms/internal/platform/config"
+	"github.com/nvims/sms/internal/platform/ratelimit"
 	"github.com/nvims/sms/internal/platform/web"
 )
 
@@ -76,7 +78,7 @@ func TestHandlerServesContractRoutesOnly(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 
 	// No pool: these requests carry no session cookie, so nothing touches it.
-	h, err := newHandler(fakeDB{}, identity.New(nil, fakeAuditor{}, log, identity.Options{}), testRenderer(false), fakeAuditor{}, log)
+	h, err := newHandler(fakeDB{}, identity.New(nil, fakeAuditor{}, log, identity.Options{}), testRenderer(false), fakeAuditor{}, newLimits(nil), log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,6 +123,17 @@ func TestHandlerServesContractRoutesOnly(t *testing.T) {
 	}
 }
 
+// testLimits has the production classes with limits no test reaches, for
+// integration tests that make many requests from one address.
+func testLimits() limits {
+	rules := map[string]ratelimit.Rule{}
+	for class := range rateLimitRules {
+		rules[class] = ratelimit.Rule{Burst: 1 << 20, Every: time.Millisecond}
+	}
+
+	return limits{limiter: ratelimit.New(rules)}
+}
+
 // testRenderer is the page layout as runServe builds it, with or without
 // sign-in configured.
 func testRenderer(signIn bool) *web.Renderer {
@@ -130,4 +143,81 @@ func testRenderer(signIn bool) *web.Renderer {
 	}
 
 	return newRenderer(cfg)
+}
+
+// TestHandlerRateLimits checks the limiter is wired in front of the sign-in
+// and break-glass routes with the production rules, and not in front of the
+// health probes.
+func TestHandlerRateLimits(t *testing.T) {
+	t.Parallel()
+
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+
+	// Neither sign-in nor break-glass is configured, so these routes answer
+	// 503 without a database; the limit applies before the handler runs.
+	h, err := newHandler(fakeDB{}, identity.New(nil, fakeAuditor{}, log, identity.Options{}), testRenderer(false), fakeAuditor{}, newLimits(nil), log)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	do := func(method, path string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequestWithContext(t.Context(), method, path, nil)
+		r.RemoteAddr = "192.0.2.10:4000"
+		h.ServeHTTP(w, r)
+
+		return w
+	}
+
+	for _, tt := range []struct{ method, path, class string }{
+		{http.MethodGet, "/auth/login", "sign-in"},
+		{http.MethodPost, "/break-glass/login/options", "break-glass"},
+	} {
+		burst := rateLimitRules[tt.class].Burst
+		for i := range burst {
+			if w := do(tt.method, tt.path); w.Code == http.StatusTooManyRequests {
+				t.Fatalf("%s: request %d of a burst of %d refused", tt.path, i+1, burst)
+			}
+		}
+
+		w := do(tt.method, tt.path)
+		if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") == "" {
+			t.Errorf("%s past the burst: status %d, Retry-After %q; want 429 with Retry-After",
+				tt.path, w.Code, w.Header().Get("Retry-After"))
+		}
+	}
+
+	for range 100 {
+		if w := do(http.MethodGet, "/healthz"); w.Code != http.StatusOK {
+			t.Fatalf("/healthz status %d: health probes must not be limited", w.Code)
+		}
+	}
+}
+
+func TestHandlerRefusesClassWithoutRule(t *testing.T) {
+	t.Parallel()
+
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	lim := limits{limiter: ratelimit.New(nil)}
+
+	_, err := newHandler(fakeDB{}, identity.New(nil, fakeAuditor{}, log, identity.Options{}), testRenderer(false), fakeAuditor{}, lim, log)
+	if err == nil || !strings.Contains(err.Error(), "has no rule") {
+		t.Errorf("newHandler() error = %v, want a missing-rule error", err)
+	}
+}
+
+func TestBehindProxy(t *testing.T) {
+	t.Parallel()
+
+	for url, want := range map[string]bool{
+		"":                           false,
+		"http://localhost:8080":      false,
+		"http://127.0.0.1:8080":      false,
+		"http://[::1]:8080":          false,
+		"https://sms.example.edu.au": true,
+	} {
+		if got := behindProxy(url); got != want {
+			t.Errorf("behindProxy(%q) = %t, want %t", url, got, want)
+		}
+	}
 }

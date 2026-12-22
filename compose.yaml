@@ -41,6 +41,8 @@ services:
       SMS_OIDC_CLIENT_SECRET: ${SMS_OIDC_CLIENT_SECRET:-}
       SMS_OIDC_HOSTED_DOMAIN: ${SMS_OIDC_HOSTED_DOMAIN:-}
       SMS_OIDC_ALLOW_ANY_GOOGLE_ACCOUNT: ${SMS_OIDC_ALLOW_ANY_GOOGLE_ACCOUNT:-}
+      # Reverse proxies whose X-Forwarded-For is believed (ADR 0008).
+      SMS_TRUSTED_PROXIES: ${SMS_TRUSTED_PROXIES:-}
     ports:
       # Loopback only. Use a TLS-terminating reverse proxy to expose it.
       - "127.0.0.1:8080:8080"

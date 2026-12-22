@@ -22,6 +22,8 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
+	"net/url"
 	"os"
 	"os/signal"
 	"strings"
@@ -39,6 +41,7 @@ import (
 	"github.com/nvims/sms/internal/platform/logging"
 	"github.com/nvims/sms/internal/platform/migrate"
 	"github.com/nvims/sms/internal/platform/outbox"
+	"github.com/nvims/sms/internal/platform/ratelimit"
 	"github.com/nvims/sms/internal/platform/web"
 )
 
@@ -224,7 +227,12 @@ func runServe(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	relay := outbox.NewRelay(pool, log, outbox.Options{})
 	relay.Subscribe(audit.OutboxType, auditor.HandleOutbox)
 
-	handler, err := newHandler(pool, ids, iopts.Pages, auditor, log)
+	if len(cfg.TrustedProxies) == 0 && behindProxy(cfg.PublicURL) {
+		log.WarnContext(ctx, "SMS_TRUSTED_PROXIES is not set: sign-in rate limits apply per connecting address, "+
+			"so every client behind the reverse proxy shares one limit")
+	}
+
+	handler, err := newHandler(pool, ids, iopts.Pages, auditor, newLimits(cfg.TrustedProxies), log)
 	if err != nil {
 		return err
 	}
@@ -357,6 +365,50 @@ func dash(s string) string {
 	return s
 }
 
+// rateLimitRules are the limits for the classes operations declare in the
+// contract with x-rate-limit (ADR 0008). Each applies per client address
+// (IPv6: per /64). Every class the contract uses must have a rule here, or
+// the server refuses to start.
+var rateLimitRules = map[string]ratelimit.Rule{
+	// /auth/login and /auth/callback: two requests per sign-in. Generous,
+	// because a campus can put all its staff behind one address at 9am; the
+	// identity provider does the real checking.
+	"sign-in": {Burst: 60, Every: time.Second},
+	// The break-glass JSON endpoints: two requests per sign-in or enrolment,
+	// by one administrator. Tight, because each writes a database row and
+	// the sign-in is the one local account.
+	"break-glass": {Burst: 10, Every: 6 * time.Second},
+}
+
+// limits bundles the rate limiter with the proxies whose X-Forwarded-For
+// header it believes.
+type limits struct {
+	limiter *ratelimit.Limiter
+	trusted []netip.Prefix
+}
+
+func newLimits(trusted []netip.Prefix) limits {
+	return limits{limiter: ratelimit.New(rateLimitRules), trusted: trusted}
+}
+
+// behindProxy reports whether publicURL is served from somewhere other than
+// this machine, so a reverse proxy is expected in front.
+func behindProxy(publicURL string) bool {
+	u, err := url.Parse(publicURL)
+	if err != nil || u.Host == "" {
+		return false
+	}
+
+	h := u.Hostname()
+	if h == "localhost" {
+		return false
+	}
+
+	a, err := netip.ParseAddr(h)
+
+	return err != nil || !a.IsLoopback()
+}
+
 // server composes the handlers of every module into the generated server
 // interface. Each module contributes its operations by embedding.
 type server struct {
@@ -370,16 +422,31 @@ var _ api.StrictServerInterface = server{}
 // newHandler builds the HTTP handler. From the outside in: request ID,
 // access log, panic recovery, cross-origin (CSRF) protection, request body
 // cap, session lookup, then the routes generated from the OpenAPI contract
-// with the permission check on every operation.
-func newHandler(db health.Pinger, ids *identity.Service, pages *web.Renderer, auditor identity.Auditor, log *slog.Logger) (http.Handler, error) {
+// with the rate limit and the permission check on every operation.
+func newHandler(db health.Pinger, ids *identity.Service, pages *web.Renderer, auditor identity.Auditor, lim limits, log *slog.Logger) (http.Handler, error) {
 	perms, err := api.Permissions()
 	if err != nil {
 		return nil, fmt.Errorf("read permissions from the OpenAPI contract: %w", err)
 	}
 
+	classes, err := api.RateLimits()
+	if err != nil {
+		return nil, fmt.Errorf("read rate limits from the OpenAPI contract: %w", err)
+	}
+
+	for op, class := range classes {
+		if class != api.RateLimitNone && !lim.limiter.Has(class) {
+			return nil, fmt.Errorf("operation %s: rate-limit class %q has no rule", op, class)
+		}
+	}
+
 	strict := api.NewStrictHandlerWithOptions(
 		server{Handler: health.New(db, log), Service: ids, Renderer: pages},
-		[]api.StrictMiddlewareFunc{identity.Authorize(perms, auditor)},
+		// The last runs first: the rate limit, then the permission check.
+		[]api.StrictMiddlewareFunc{
+			identity.Authorize(perms, auditor),
+			ratelimit.Middleware(classes, lim.limiter, lim.trusted, log),
+		},
 		api.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  httpserver.RequestErrorHandler(log),
 			ResponseErrorHandlerFunc: httpserver.ResponseErrorHandler(log),

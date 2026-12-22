@@ -113,6 +113,7 @@ health probe: the image has no shell or curl.
 | `SMS_OIDC_CLIENT_ID`, `SMS_OIDC_CLIENT_SECRET` | for sign-in | | The OAuth client registered with the provider. |
 | `SMS_OIDC_HOSTED_DOMAIN` | for Google | | The RTO's Workspace domain; only its accounts may sign in. |
 | `SMS_OIDC_ALLOW_ANY_GOOGLE_ACCOUNT` | no | `false` | Development only: accept any Google account instead of a domain. |
+| `SMS_TRUSTED_PROXIES` | behind a reverse proxy | | Addresses or CIDR ranges of the reverse proxies, comma-separated, whose `X-Forwarded-For` is believed for rate limiting (ADR 0008). |
 
 The service exits at startup with a message naming every missing or invalid
 variable. Logs are JSON on standard output, with UTC timestamps and a

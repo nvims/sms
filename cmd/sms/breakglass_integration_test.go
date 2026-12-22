@@ -73,7 +73,7 @@ func newBreakGlassEnv(t *testing.T) *breakGlassEnv {
 		t.Fatal(err)
 	}
 
-	h, err := newHandler(pool, ids, testRenderer(false), auditor, log)
+	h, err := newHandler(pool, ids, testRenderer(false), auditor, testLimits(), log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -491,7 +491,7 @@ func TestIntegrationBreakGlassNotConfigured(t *testing.T) {
 			t.Errorf("public URL %q: break-glass reported available", publicURL)
 		}
 
-		h, err := newHandler(pool, ids, testRenderer(false), auditor, log)
+		h, err := newHandler(pool, ids, testRenderer(false), auditor, testLimits(), log)
 		if err != nil {
 			t.Fatal(err)
 		}

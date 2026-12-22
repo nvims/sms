@@ -54,6 +54,19 @@ provider's redirect back to `/auth/callback` carry the login cookie. Unsafe
 cross-site requests (POST and the like) are refused separately by Go's
 `http.CrossOriginProtection`, using the `Sec-Fetch-Site` and `Origin` headers.
 
+## Rate limiting
+
+Every `public` operation declares a rate-limit class in the contract with
+`x-rate-limit`, and a test fails if one does not (ADR 0008). The sign-in
+routes (`/auth/login`, `/auth/callback`) and the break-glass JSON endpoints
+are limited per client address with an in-memory token bucket. Refused
+requests get 429 with `Retry-After`, never reach the handler, and are
+logged once per burst without the client's address. There is no global
+limit, so no one can lock everyone else out of break-glass. Behind a
+reverse proxy, set `SMS_TRUSTED_PROXIES` so the client's address is read
+from `X-Forwarded-For`
+([operations.md](operations.md#tls-and-the-reverse-proxy)).
+
 ## Roles and permissions
 
 Roles are assigned inside the SMS, with `sms roles grant` and
