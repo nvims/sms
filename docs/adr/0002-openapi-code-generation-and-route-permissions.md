@@ -1,7 +1,7 @@
 # 2. OpenAPI code generation with oapi-codegen; route permissions in the contract
 
-- Status: Proposed
-- Date: 2026-12-22
+- Status: Accepted (2026-12-22)
+- Date proposed: 2026-12-22
 
 ## Context
 
