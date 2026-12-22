@@ -1,7 +1,7 @@
 # 1. Database migrations: embedded SQL run by goose through `sms migrate`
 
-- Status: Proposed
-- Date: 2026-12-22
+- Status: Accepted (2026-12-22)
+- Date proposed: 2026-12-22
 
 ## Context
 
