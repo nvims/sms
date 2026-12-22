@@ -1,0 +1,19 @@
+version: 2
+updates:
+  # GitHub Actions: Dependabot updates the pinned SHAs and the version comments.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Go modules, including the tools pinned with the go.mod tool directive.
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      go-modules:
+        patterns: ["*"]
