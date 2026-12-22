@@ -1,5 +1,5 @@
 # Local development. Credentials come from .env (gitignored): copy
-# .env.example to .env first. The RTO install will get its own compose file.
+# example.env to .env first. The RTO install will get its own compose file.
 name: nvims-sms
 
 services:
@@ -8,9 +8,9 @@ services:
     image: postgres:19.0@sha256:f8f9045d6c44914ba11f543c384de341695e210d2af440c6b82a409de20a80c6
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env (copy .env.example)}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (copy .env.example)}
-      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env (copy .env.example)}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env (copy example.env)}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (copy example.env)}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env (copy example.env)}
     ports:
       # Loopback only: never expose the database on the network.
       - "127.0.0.1:5432:5432"

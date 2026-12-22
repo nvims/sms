@@ -15,7 +15,7 @@ Compose, and `make`.
    values:
 
    ```sh
-   cp .env.example .env
+   cp example.env .env
    ```
 
 2. **Start PostgreSQL 19.** It listens on `127.0.0.1:5432` only:
