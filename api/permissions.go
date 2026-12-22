@@ -9,8 +9,12 @@ import (
 )
 
 // PermissionPublic marks an operation that needs no sign-in. Reserve it for
-// infrastructure endpoints such as health probes.
+// health probes and the sign-in flow itself.
 const PermissionPublic = "public"
+
+// PermissionSignedIn marks an operation open to any signed-in user,
+// whatever their roles.
+const PermissionSignedIn = "signed_in"
 
 // ExtensionPermission is the OpenAPI extension in which every operation
 // declares the permission it requires.

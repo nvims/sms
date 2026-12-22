@@ -7,9 +7,19 @@ info:
     identifier: MIT
   description: |
     Every operation declares the permission it requires in `x-permission`.
-    Operations without one are refused (deny by default). `public` means no
-    sign-in is needed and is reserved for infrastructure endpoints such as
-    health probes.
+    Operations without one are refused (deny by default). Two values are
+    reserved:
+
+    - `public`: no sign-in needed. Only for health probes and the sign-in
+      flow itself.
+    - `signed_in`: any signed-in user, whatever their roles.
+
+    Any other value is a permission, such as `students:read`, granted
+    through roles assigned in the SMS.
+
+    Sign-in is OpenID Connect (authorization code flow with PKCE, state and
+    nonce). The session is a server-side session identified by the
+    `__Host-sms_session` cookie.
 
 paths:
   /healthz:
@@ -46,8 +56,125 @@ paths:
               schema:
                 $ref: "#/components/schemas/Health"
 
+  /auth/login:
+    get:
+      operationId: getAuthLogin
+      summary: Start sign-in
+      description: |
+        Redirects to the RTO's identity provider. Sets the short-lived
+        `__Host-sms_login` cookie that binds the sign-in to this browser.
+      x-permission: public
+      responses:
+        "302":
+          description: Redirect to the identity provider.
+          headers:
+            Location:
+              schema: { type: string }
+            Set-Cookie:
+              schema: { type: string }
+        "503":
+          description: Sign-in is not configured, or the identity provider cannot be reached.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /auth/callback:
+    get:
+      operationId: getAuthCallback
+      summary: Finish sign-in
+      description: |
+        The identity provider redirects here. The state must match the
+        `__Host-sms_login` cookie; the ID token's signature, issuer, audience,
+        expiry and nonce are verified; then a session is created.
+      x-permission: public
+      parameters:
+        - { name: code, in: query, schema: { type: string, maxLength: 4096 } }
+        - { name: state, in: query, schema: { type: string, maxLength: 256 } }
+        - { name: error, in: query, schema: { type: string, maxLength: 256 } }
+        - { name: __Host-sms_login, in: cookie, schema: { type: string, maxLength: 256 } }
+      responses:
+        "302":
+          description: Signed in. Sets `__Host-sms_session` and redirects.
+          headers:
+            Location:
+              schema: { type: string }
+            Set-Cookie:
+              schema: { type: string }
+        "401":
+          description: Sign-in failed. The reason is recorded in the audit trail, not returned.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Sign-in is not configured, or the identity provider cannot be reached.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /auth/logout:
+    post:
+      operationId: postAuthLogout
+      summary: Sign out
+      description: Ends the session, if there is one, and clears the session cookie.
+      x-permission: public
+      parameters:
+        - { name: __Host-sms_session, in: cookie, schema: { type: string, maxLength: 256 } }
+      responses:
+        "204":
+          description: Signed out.
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+
+  /me:
+    get:
+      operationId: getMe
+      summary: The signed-in user
+      x-permission: signed_in
+      security:
+        - session: []
+      responses:
+        "200":
+          description: The signed-in user, their roles and permissions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+
 components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-sms_session
+
   schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    Me:
+      type: object
+      additionalProperties: false
+      required: [user_id, email, display_name, roles, permissions]
+      properties:
+        user_id: { type: string, format: uuid }
+        email: { type: string }
+        display_name: { type: string }
+        roles:
+          type: array
+          items: { type: string }
+        permissions:
+          type: array
+          items: { type: string }
+
     Health:
       type: object
       additionalProperties: false

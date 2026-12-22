@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/nvims/sms/internal/audit"
+	"github.com/nvims/sms/internal/identity"
 	"github.com/nvims/sms/internal/platform/config"
 )
 
@@ -25,6 +26,8 @@ func TestRunUsage(t *testing.T) {
 		{nil, 2},
 		{[]string{"bogus"}, 2},
 		{[]string{"serve", "extra"}, 2},
+		{[]string{"roles", "grant", "only-issuer"}, 2},
+		{[]string{"roles", "promote", "i", "s", "administrator"}, 2},
 		{[]string{"help"}, 0},
 	}
 
@@ -66,7 +69,10 @@ func (fakeAuditor) Record(context.Context, audit.Event) error { return nil }
 func TestHandlerServesContractRoutesOnly(t *testing.T) {
 	t.Parallel()
 
-	h, err := newHandler(fakeDB{}, fakeAuditor{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+
+	// No pool: these requests carry no session cookie, so nothing touches it.
+	h, err := newHandler(fakeDB{}, identity.New(nil, fakeAuditor{}, log, identity.Options{}), fakeAuditor{}, log)
 	if err != nil {
 		t.Fatal(err)
 	}

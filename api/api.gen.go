@@ -10,6 +10,7 @@ import (
 	"compress/flate"
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 // Defines values for HealthStatus.
@@ -38,6 +40,11 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Error defines model for Error.
+type Error struct {
+	Error string `json:"error"`
+}
+
 // Health defines model for Health.
 type Health struct {
 	Status HealthStatus `json:"status"`
@@ -46,11 +53,45 @@ type Health struct {
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
+// Me defines model for Me.
+type Me struct {
+	DisplayName string             `json:"display_name"`
+	Email       string             `json:"email"`
+	Permissions []string           `json:"permissions"`
+	Roles       []string           `json:"roles"`
+	UserId      openapi_types.UUID `json:"user_id"`
+}
+
+// GetAuthCallbackParams defines parameters for GetAuthCallback.
+type GetAuthCallbackParams struct {
+	Code                             *string `form:"code,omitempty" json:"code,omitempty"`
+	State                            *string `form:"state,omitempty" json:"state,omitempty"`
+	Error                            *string `form:"error,omitempty" json:"error,omitempty"`
+	UnderscoreUnderscoreHostSmsLogin *string `form:"__Host-sms_login,omitempty" json:"__Host-sms_login,omitempty"`
+}
+
+// PostAuthLogoutParams defines parameters for PostAuthLogout.
+type PostAuthLogoutParams struct {
+	UnderscoreUnderscoreHostSmsSession *string `form:"__Host-sms_session,omitempty" json:"__Host-sms_session,omitempty"`
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetAuthCallback Finish sign-in
+	// (GET /auth/callback)
+	GetAuthCallback(w http.ResponseWriter, r *http.Request, params GetAuthCallbackParams)
+	// GetAuthLogin Start sign-in
+	// (GET /auth/login)
+	GetAuthLogin(w http.ResponseWriter, r *http.Request)
+	// PostAuthLogout Sign out
+	// (POST /auth/logout)
+	PostAuthLogout(w http.ResponseWriter, r *http.Request, params PostAuthLogoutParams)
 	// GetHealthz Liveness probe
 	// (GET /healthz)
 	GetHealthz(w http.ResponseWriter, r *http.Request)
+	// GetMe The signed-in user
+	// (GET /me)
+	GetMe(w http.ResponseWriter, r *http.Request)
 	// GetReadyz Readiness probe
 	// (GET /readyz)
 	GetReadyz(w http.ResponseWriter, r *http.Request)
@@ -65,11 +106,148 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc func(http.Handler) http.Handler
 
+// GetAuthCallback operation middleware
+func (siw *ServerInterfaceWrapper) GetAuthCallback(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAuthCallbackParams
+
+	// ------------- Optional query parameter "code" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "code", r.URL.Query(), &params.Code, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "code"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "error" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "error", r.URL.Query(), &params.Error, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "error"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "error", Err: err})
+		}
+		return
+	}
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("__Host-sms_login"); err == nil {
+			var value string
+			err = runtime.BindStyledParameterWithOptions("simple", "__Host-sms_login", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "__Host-sms_login", Err: err})
+				return
+			}
+			params.UnderscoreUnderscoreHostSmsLogin = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAuthCallback(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAuthLogin operation middleware
+func (siw *ServerInterfaceWrapper) GetAuthLogin(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAuthLogin(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostAuthLogout operation middleware
+func (siw *ServerInterfaceWrapper) PostAuthLogout(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PostAuthLogoutParams
+
+	{
+		var cookie *http.Cookie
+
+		if cookie, err = r.Cookie("__Host-sms_session"); err == nil {
+			var value string
+			err = runtime.BindStyledParameterWithOptions("simple", "__Host-sms_session", cookie.Value, &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationCookie, Explode: true, Required: false, Type: "string", Format: ""})
+			if err != nil {
+				siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "__Host-sms_session", Err: err})
+				return
+			}
+			params.UnderscoreUnderscoreHostSmsSession = &value
+
+		}
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostAuthLogout(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetHealthz operation middleware
 func (siw *ServerInterfaceWrapper) GetHealthz(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHealthz(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMe operation middleware
+func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMe(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -215,8 +393,163 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/healthz", wrapper.GetHealthz)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/readyz", wrapper.GetReadyz)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/auth/login", wrapper.GetAuthLogin)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/auth/callback", wrapper.GetAuthCallback)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/logout", wrapper.PostAuthLogout)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me", wrapper.GetMe)
 
 	return m
+}
+
+type GetAuthCallbackRequestObject struct {
+	Params GetAuthCallbackParams
+}
+
+type GetAuthCallbackResponseObject interface {
+	VisitGetAuthCallbackResponse(w http.ResponseWriter) error
+}
+
+type GetAuthCallback302ResponseHeaders struct {
+	Location  *string
+	SetCookie *string
+}
+
+type GetAuthCallback302Response struct {
+	Headers GetAuthCallback302ResponseHeaders
+}
+
+func (response GetAuthCallback302Response) VisitGetAuthCallbackResponse(w http.ResponseWriter) error {
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	if response.Headers.SetCookie != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+			}
+			w.Header().Set("Set-Cookie", v)
+		}
+	}
+	w.WriteHeader(302)
+	return nil
+}
+
+type GetAuthCallback401JSONResponse Error
+
+func (response GetAuthCallback401JSONResponse) VisitGetAuthCallbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAuthCallback503JSONResponse Error
+
+func (response GetAuthCallback503JSONResponse) VisitGetAuthCallbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAuthLoginRequestObject struct {
+}
+
+type GetAuthLoginResponseObject interface {
+	VisitGetAuthLoginResponse(w http.ResponseWriter) error
+}
+
+type GetAuthLogin302ResponseHeaders struct {
+	Location  *string
+	SetCookie *string
+}
+
+type GetAuthLogin302Response struct {
+	Headers GetAuthLogin302ResponseHeaders
+}
+
+func (response GetAuthLogin302Response) VisitGetAuthLoginResponse(w http.ResponseWriter) error {
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	if response.Headers.SetCookie != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+			}
+			w.Header().Set("Set-Cookie", v)
+		}
+	}
+	w.WriteHeader(302)
+	return nil
+}
+
+type GetAuthLogin503JSONResponse Error
+
+func (response GetAuthLogin503JSONResponse) VisitGetAuthLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostAuthLogoutRequestObject struct {
+	Params PostAuthLogoutParams
+}
+
+type PostAuthLogoutResponseObject interface {
+	VisitPostAuthLogoutResponse(w http.ResponseWriter) error
+}
+
+type PostAuthLogout204ResponseHeaders struct {
+	SetCookie *string
+}
+
+type PostAuthLogout204Response struct {
+	Headers PostAuthLogout204ResponseHeaders
+}
+
+func (response PostAuthLogout204Response) VisitPostAuthLogoutResponse(w http.ResponseWriter) error {
+	if response.Headers.SetCookie != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+			}
+			w.Header().Set("Set-Cookie", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
 }
 
 type GetHealthzRequestObject struct {
@@ -229,6 +562,27 @@ type GetHealthzResponseObject interface {
 type GetHealthz200JSONResponse Health
 
 func (response GetHealthz200JSONResponse) VisitGetHealthzResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMeRequestObject struct {
+}
+
+type GetMeResponseObject interface {
+	VisitGetMeResponse(w http.ResponseWriter) error
+}
+
+type GetMe200JSONResponse Me
+
+func (response GetMe200JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -277,9 +631,21 @@ func (response GetReadyz503JSONResponse) VisitGetReadyzResponse(w http.ResponseW
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// GetAuthCallback Finish sign-in
+	// (GET /auth/callback)
+	GetAuthCallback(ctx context.Context, request GetAuthCallbackRequestObject) (GetAuthCallbackResponseObject, error)
+	// GetAuthLogin Start sign-in
+	// (GET /auth/login)
+	GetAuthLogin(ctx context.Context, request GetAuthLoginRequestObject) (GetAuthLoginResponseObject, error)
+	// PostAuthLogout Sign out
+	// (POST /auth/logout)
+	PostAuthLogout(ctx context.Context, request PostAuthLogoutRequestObject) (PostAuthLogoutResponseObject, error)
 	// GetHealthz Liveness probe
 	// (GET /healthz)
 	GetHealthz(ctx context.Context, request GetHealthzRequestObject) (GetHealthzResponseObject, error)
+	// GetMe The signed-in user
+	// (GET /me)
+	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
 	// GetReadyz Readiness probe
 	// (GET /readyz)
 	GetReadyz(ctx context.Context, request GetReadyzRequestObject) (GetReadyzResponseObject, error)
@@ -327,6 +693,82 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
+// GetAuthCallback operation middleware
+func (sh *strictHandler) GetAuthCallback(w http.ResponseWriter, r *http.Request, params GetAuthCallbackParams) {
+	var request GetAuthCallbackRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAuthCallback(ctx, request.(GetAuthCallbackRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAuthCallback")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAuthCallbackResponseObject); ok {
+		if err := validResponse.VisitGetAuthCallbackResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAuthLogin operation middleware
+func (sh *strictHandler) GetAuthLogin(w http.ResponseWriter, r *http.Request) {
+	var request GetAuthLoginRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAuthLogin(ctx, request.(GetAuthLoginRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAuthLogin")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAuthLoginResponseObject); ok {
+		if err := validResponse.VisitGetAuthLoginResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostAuthLogout operation middleware
+func (sh *strictHandler) PostAuthLogout(w http.ResponseWriter, r *http.Request, params PostAuthLogoutParams) {
+	var request PostAuthLogoutRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostAuthLogout(ctx, request.(PostAuthLogoutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostAuthLogout")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostAuthLogoutResponseObject); ok {
+		if err := validResponse.VisitPostAuthLogoutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetHealthz operation middleware
 func (sh *strictHandler) GetHealthz(w http.ResponseWriter, r *http.Request) {
 	var request GetHealthzRequestObject
@@ -344,6 +786,30 @@ func (sh *strictHandler) GetHealthz(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHealthzResponseObject); ok {
 		if err := validResponse.VisitGetHealthzResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMe operation middleware
+func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
+	var request GetMeRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMe(ctx, request.(GetMeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMeResponseObject); ok {
+		if err := validResponse.VisitGetMeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -380,17 +846,31 @@ func (sh *strictHandler) GetReadyz(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"xJRRjxw1DMe/imV4AGk6u23Fy/BaRE/iCupVvHBI5028O25nnBB79lhO+91RMof2DpDgCZ7WycSx/f//",
-	"Ng8Y0pyTsrrh8IAWRp6phW+ZJh9rRDGKS1Kafigpc3Fhw2FPk3GH+cnWA5qTLy1iXWYcfsL0CTtclI4k",
-	"E+0mxp879FNmHNC8iB7wfO6w8C+LFI414/GOy7m0+8jB8VwPiu5TvT6yhSK5toUDfnPkcoLaCNUdiBwm",
-	"KmzgI0PmMotZ3ReHx0oGonD364vLx7v+Vr//4waDe/ExLQ5JGagwFN4vxhG+iKwn2J0g8p6Wyb/s4S4v",
-	"u0nCHcxMaqDpVk0O+kIUxECZI0cgjXVV2LgcOcI+FRDdFzIvS/ClMLDGnETdwJYwAtmtjs0EyCXt2Ppb",
-	"xQ4nCazGVQSJrC574YIDXl99wA6VZn5cnDt08aku3/14dX0DN77UBLgmpQPPNbw5mfOMHR652Krltn/Z",
-	"b2tyyqyUBQd83b/qX2KHmXxs5m7Wvn6r8YH9r4a855yKV/3JVxNKCmzWJFhURQ89vElc1XIII4dPEDmz",
-	"RtYgbD22+qsZVxEH/Jb97WPRiovlpLYy92q7rT8hqbO2XijnSULL3Xy0pBeya/R54T0O+Nnmgv5m/Wqb",
-	"tcSK2vOJPjwfgiY5ct/YtWWeqZxwwO/kyFoPNL+ww6d84YArJy1pU5ji6Z8FvB/ZRy5Nw0qOBIZACiNp",
-	"nLjRzObWgWiYlih6eJYSyWlHxit6FMb6F/xbcd+v/fwv2rba4KlNeBmqrxR+tX39H3TwLjk0R74GuoB4",
-	"qrI9ebt6eMNOMll7EaZ0OHDsGsGFfSnK8c9E1MnkXyFxPv8+AA==",
+	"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",
+	"BmmqeJmFys5mPBYenHy2FMOZmWdJZrH4zwA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

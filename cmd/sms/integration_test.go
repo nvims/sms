@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/nvims/sms/internal/audit"
+	"github.com/nvims/sms/internal/identity"
 	"github.com/nvims/sms/internal/platform/config"
 	"github.com/nvims/sms/internal/platform/database"
 	"github.com/nvims/sms/internal/platform/dbtest"
@@ -64,7 +65,9 @@ func TestIntegrationMigrateAndReady(t *testing.T) {
 
 	log := logging.New(&logs, slog.LevelInfo)
 
-	h, err := newHandler(pool, audit.New(pool, log), log)
+	auditor := audit.New(pool, log)
+
+	h, err := newHandler(pool, identity.New(pool, auditor, log, identity.Options{}), auditor, log)
 	if err != nil {
 		t.Fatal(err)
 	}

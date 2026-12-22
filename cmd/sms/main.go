@@ -2,9 +2,12 @@
 //
 // Usage:
 //
-//	sms serve        run the HTTP server
-//	sms migrate      apply pending database migrations, then exit
-//	sms healthcheck  exit 0 if the local server answers /healthz (for containers)
+//	sms serve                                   run the HTTP server
+//	sms migrate                                 apply pending database migrations, then exit
+//	sms healthcheck                             exit 0 if the local server answers /healthz
+//	sms users                                   list users and their roles
+//	sms roles grant <issuer> <subject> <role>   give a user a role
+//	sms roles revoke <issuer> <subject> <role>  take a role away
 //
 // Configuration comes only from environment variables; see
 // internal/platform/config.
@@ -19,7 +22,10 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
+	"text/tabwriter"
+	"time"
 
 	"github.com/nvims/sms/api"
 	"github.com/nvims/sms/internal/audit"
@@ -36,9 +42,12 @@ import (
 const usage = `usage: sms <command>
 
 commands:
-  serve        run the HTTP server
-  migrate      apply pending database migrations, then exit
-  healthcheck  exit 0 if the local server answers /healthz (for containers)
+  serve                                   run the HTTP server
+  migrate                                 apply pending database migrations, then exit
+  healthcheck                             exit 0 if the local server answers /healthz (for containers)
+  users                                   list users and their roles
+  roles grant <issuer> <subject> <role>   give a user a role (they need not have signed in yet)
+  roles revoke <issuer> <subject> <role>  take a role away
 `
 
 func main() {
@@ -49,23 +58,35 @@ func main() {
 	os.Exit(code)
 }
 
-// run is the testable body of main. It returns the process exit code.
-func run(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) int {
-	if len(args) != 1 {
-		_, _ = fmt.Fprint(stderr, usage)
-
-		return 2
+// validArgs reports whether args form a known command line.
+func validArgs(args []string) bool {
+	switch {
+	case len(args) == 1:
+		switch args[0] {
+		case "serve", "migrate", "healthcheck", "users":
+			return true
+		}
+	case len(args) == 5 && args[0] == "roles":
+		return args[1] == "grant" || args[1] == "revoke"
 	}
 
-	cmd := args[0]
-	switch cmd {
-	case "serve", "migrate", "healthcheck":
-	case "help", "-h", "--help":
+	return false
+}
+
+// run is the testable body of main. It returns the process exit code.
+func run(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) int {
+	if len(args) == 1 && (args[0] == "help" || args[0] == "-h" || args[0] == "--help") {
 		_, _ = fmt.Fprint(stdout, usage)
 
 		return 0
-	default:
-		_, _ = fmt.Fprintf(stderr, "sms: unknown command %q\n\n%s", cmd, usage)
+	}
+
+	if !validArgs(args) {
+		if len(args) > 0 {
+			_, _ = fmt.Fprintf(stderr, "sms: unknown command %q\n\n", strings.Join(args, " "))
+		}
+
+		_, _ = fmt.Fprint(stderr, usage)
 
 		return 2
 	}
@@ -78,6 +99,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		return 1
 	}
 
+	cmd := args[0]
+
 	if cmd == "healthcheck" {
 		// Plain output: this runs every few seconds as a container probe.
 		if err := runHealthcheck(ctx, cfg.HTTPAddr); err != nil {
@@ -89,12 +112,23 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		return 0
 	}
 
-	log := logging.New(stdout, cfg.LogLevel)
+	// Administration commands print a table on stdout, so logs go to stderr.
+	logOut := stdout
+	if cmd == "users" || cmd == "roles" {
+		logOut = stderr
+	}
 
-	if cmd == "migrate" {
+	log := logging.New(logOut, cfg.LogLevel)
+
+	switch cmd {
+	case "migrate":
 		err = runMigrate(ctx, cfg, log)
-	} else {
+	case "serve":
 		err = runServe(ctx, cfg, log)
+	case "users":
+		err = runUsers(ctx, cfg, log, stdout)
+	case "roles":
+		err = runRoles(ctx, cfg, log, stdout, args[1] == "grant", args[2], args[3], args[4]) //nolint:gosec // validArgs guarantees five arguments
 	}
 
 	if err != nil {
@@ -116,6 +150,23 @@ func runMigrate(ctx context.Context, cfg config.Config, log *slog.Logger) error 
 	return migrate.Up(ctx, pool, log) //nolint:wrapcheck // already wrapped
 }
 
+// identityOptions maps the configuration onto the identity service.
+func identityOptions(cfg config.Config) identity.Options {
+	var opts identity.Options
+
+	if o := cfg.OIDC; o != nil {
+		opts.OIDC = &identity.OIDCOptions{
+			Issuer:       o.Issuer,
+			ClientID:     o.ClientID,
+			ClientSecret: o.ClientSecret,
+			RedirectURL:  o.RedirectURL(),
+			HostedDomain: o.HostedDomain,
+		}
+	}
+
+	return opts
+}
+
 func runServe(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	pool, err := database.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
@@ -123,13 +174,22 @@ func runServe(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 	defer pool.Close()
 
+	switch {
+	case cfg.OIDC == nil:
+		log.WarnContext(ctx, "sign-in is not configured: set SMS_PUBLIC_URL and SMS_OIDC_* to enable it")
+	case cfg.OIDC.AllowAnyGoogleAccount:
+		log.WarnContext(ctx, "DEVELOPMENT ONLY: any Google account can sign in (hosted-domain check is off). "+
+			"Such users get no roles unless granted, but never run like this in production.")
+	}
+
 	auditor := audit.New(pool, log)
+	ids := identity.New(pool, auditor, log, identityOptions(cfg))
 
 	// The outbox relay delivers events between modules (ADR 0003).
 	relay := outbox.NewRelay(pool, log, outbox.Options{})
 	relay.Subscribe(audit.OutboxType, auditor.HandleOutbox)
 
-	handler, err := newHandler(pool, auditor, log)
+	handler, err := newHandler(pool, ids, auditor, log)
 	if err != nil {
 		return err
 	}
@@ -160,25 +220,93 @@ func runServe(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	return nil
 }
 
+func runUsers(ctx context.Context, cfg config.Config, log *slog.Logger, out io.Writer) error {
+	pool, err := database.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err //nolint:wrapcheck // already describes itself
+	}
+	defer pool.Close()
+
+	users, err := identity.New(pool, audit.New(pool, log), log, identity.Options{}).ListUsers(ctx)
+	if err != nil {
+		return err //nolint:wrapcheck // already wrapped
+	}
+
+	tw := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
+	_, _ = fmt.Fprintln(tw, "ISSUER\tSUBJECT\tEMAIL\tNAME\tLAST SIGN-IN\tROLES")
+
+	for _, u := range users {
+		last := "never"
+		if u.LastSignInAt != nil {
+			last = u.LastSignInAt.UTC().Format(time.RFC3339)
+		}
+
+		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n",
+			u.Issuer, u.Subject, dash(u.Email), dash(u.DisplayName), last, dash(strings.Join(u.Roles, ",")))
+	}
+
+	return tw.Flush() //nolint:wrapcheck // writing to stdout
+}
+
+func runRoles(ctx context.Context, cfg config.Config, log *slog.Logger, out io.Writer, grant bool, issuer, subject, role string) error {
+	pool, err := database.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err //nolint:wrapcheck // already describes itself
+	}
+	defer pool.Close()
+
+	ids := identity.New(pool, audit.New(pool, log), log, identity.Options{})
+
+	change, verb := ids.RevokeRole, "revoked"
+	if grant {
+		change, verb = ids.GrantRole, "granted"
+	}
+
+	changed, err := change(ctx, issuer, subject, role)
+	if err != nil {
+		return err //nolint:wrapcheck // describes itself
+	}
+
+	if !changed {
+		_, _ = fmt.Fprintf(out, "no change: role %q was already %s\n", role, verb)
+
+		return nil
+	}
+
+	_, _ = fmt.Fprintf(out, "role %q %s; the audit event is recorded when `sms serve` next runs its outbox relay\n", role, verb)
+
+	return nil
+}
+
+func dash(s string) string {
+	if s == "" {
+		return "-"
+	}
+
+	return s
+}
+
 // server composes the handlers of every module into the generated server
 // interface. Each module contributes its operations by embedding.
 type server struct {
 	*health.Handler
+	*identity.Service
 }
 
 var _ api.StrictServerInterface = server{}
 
-// newHandler builds the HTTP handler: routes generated from the OpenAPI
-// contract, the permission check on every operation, and request ID,
-// access logging and panic recovery around everything.
-func newHandler(db health.Pinger, auditor identity.Auditor, log *slog.Logger) (http.Handler, error) {
+// newHandler builds the HTTP handler. From the outside in: request ID,
+// access log, panic recovery, cross-origin (CSRF) protection, session
+// lookup, then the routes generated from the OpenAPI contract with the
+// permission check on every operation.
+func newHandler(db health.Pinger, ids *identity.Service, auditor identity.Auditor, log *slog.Logger) (http.Handler, error) {
 	perms, err := api.Permissions()
 	if err != nil {
 		return nil, fmt.Errorf("read permissions from the OpenAPI contract: %w", err)
 	}
 
 	strict := api.NewStrictHandlerWithOptions(
-		server{Handler: health.New(db, log)},
+		server{Handler: health.New(db, log), Service: ids},
 		[]api.StrictMiddlewareFunc{identity.Authorize(perms, auditor)},
 		api.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  httpserver.RequestErrorHandler(log),
@@ -190,7 +318,11 @@ func newHandler(db health.Pinger, auditor identity.Auditor, log *slog.Logger) (h
 		ErrorHandlerFunc: httpserver.RequestErrorHandler(log),
 	})
 
-	h := httpserver.Recover(log)(routes)
+	h := ids.SessionMiddleware(routes)
+	// Refuses unsafe (POST, PUT, DELETE...) cross-origin browser requests,
+	// using Sec-Fetch-Site or Origin. Go's standard library implementation.
+	h = http.NewCrossOriginProtection().Handler(h)
+	h = httpserver.Recover(log)(h)
 	h = httpserver.AccessLog(log)(h)
 	h = httpserver.RequestID(h)
 

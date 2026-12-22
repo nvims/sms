@@ -66,3 +66,106 @@ func TestConfigNeverPrintsDatabaseURL(t *testing.T) {
 		}
 	}
 }
+
+func oidcEnv(extra map[string]string) func(string) string {
+	m := map[string]string{
+		config.EnvDatabaseURL:      testURL,
+		config.EnvPublicURL:        "https://sms.example.edu.au/",
+		config.EnvOIDCIssuer:       "https://login.microsoftonline.com/0000/v2.0",
+		config.EnvOIDCClientID:     "client-id",
+		config.EnvOIDCClientSecret: "client-shhh",
+	}
+	for k, v := range extra {
+		m[k] = v
+	}
+
+	return env(m)
+}
+
+func TestLoadOIDC(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := config.Load(oidcEnv(nil))
+	if err != nil {
+		t.Fatalf("Load() = %v", err)
+	}
+
+	if cfg.OIDC == nil || cfg.OIDC.RedirectURL() != "https://sms.example.edu.au/auth/callback" {
+		t.Fatalf("OIDC = %+v", cfg.OIDC)
+	}
+
+	var logged strings.Builder
+
+	slog.New(slog.NewJSONHandler(&logged, nil)).Info("config", "cfg", cfg, "oidc", cfg.OIDC)
+
+	for _, s := range []string{fmt.Sprintf("%+v", cfg), fmt.Sprintf("%+v", *cfg.OIDC), fmt.Sprint(cfg.OIDC), logged.String()} {
+		if strings.Contains(s, "shhh") || strings.Contains(s, "secret@") {
+			t.Errorf("output leaks a secret: %s", s)
+		}
+	}
+}
+
+func TestLoadWithoutOIDCDisablesSignIn(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := config.Load(env(map[string]string{config.EnvDatabaseURL: testURL}))
+	if err != nil || cfg.OIDC != nil {
+		t.Fatalf("Load() = %+v, %v; want sign-in disabled", cfg.OIDC, err)
+	}
+}
+
+func TestLoadOIDCRejects(t *testing.T) {
+	t.Parallel()
+
+	google := map[string]string{config.EnvOIDCIssuer: config.GoogleIssuer}
+
+	tests := map[string]struct {
+		env  map[string]string
+		want string
+	}{
+		"partly configured":     {map[string]string{config.EnvOIDCClientSecret: ""}, config.EnvOIDCClientSecret + " is required"},
+		"http public URL":       {map[string]string{config.EnvPublicURL: "http://sms.example.edu.au"}, "must use https"},
+		"public URL path":       {map[string]string{config.EnvPublicURL: "https://x.example/sms"}, "must not have a path"},
+		"http issuer":           {map[string]string{config.EnvOIDCIssuer: "http://idp.example"}, "must use https"},
+		"google without domain": {google, config.EnvOIDCHostedDomain + " is required for Google"},
+		"both domain and allow-any": {map[string]string{
+			config.EnvOIDCIssuer: config.GoogleIssuer, config.EnvOIDCHostedDomain: "rto.edu.au",
+			config.EnvOIDCAllowAnyGoogleAccount: "true",
+		}, "not both"},
+		"allow-any for non-Google": {map[string]string{config.EnvOIDCAllowAnyGoogleAccount: "true"}, "applies only to Google"},
+		"allow-any not a bool":     {map[string]string{config.EnvOIDCIssuer: config.GoogleIssuer, config.EnvOIDCAllowAnyGoogleAccount: "yes please"}, "must be true or false"},
+	}
+
+	for name, tt := range tests {
+		_, err := config.Load(oidcEnv(tt.env))
+		if err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%s: Load() error = %v, want it to contain %q", name, err, tt.want)
+		}
+	}
+}
+
+func TestLoadOIDCAccepts(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]map[string]string{
+		"google workspace domain": {config.EnvOIDCIssuer: config.GoogleIssuer, config.EnvOIDCHostedDomain: "RTO.edu.au"},
+		"google any account (dev)": {
+			config.EnvOIDCIssuer: config.GoogleIssuer, config.EnvOIDCAllowAnyGoogleAccount: "true",
+			config.EnvPublicURL: "http://localhost:8080",
+		},
+		"loopback issuer (tests)": {config.EnvOIDCIssuer: "http://127.0.0.1:5556", config.EnvPublicURL: "http://127.0.0.1:8080"},
+	}
+
+	for name, extra := range tests {
+		cfg, err := config.Load(oidcEnv(extra))
+		if err != nil {
+			t.Errorf("%s: Load() = %v", name, err)
+
+			continue
+		}
+
+		if name == "google workspace domain" && cfg.OIDC.HostedDomain != "rto.edu.au" {
+			t.Errorf("hosted domain not normalised: %q", cfg.OIDC.HostedDomain)
+		}
+	}
+}
