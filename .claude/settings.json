@@ -5,5 +5,18 @@
       "Read(./.env.*)",
       "Read(~/.stars-ci/**)"
     ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stop-make-check.sh",
+            "timeout": 600
+          }
+        ]
+      }
+    ]
   }
 }
