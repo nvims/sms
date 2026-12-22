@@ -56,6 +56,43 @@ paths:
               schema:
                 $ref: "#/components/schemas/Health"
 
+  # Pages (ADR 0007): server-rendered HTML in one shared layout.
+  /:
+    get:
+      operationId: getHome
+      summary: Home page
+      description: |
+        Signed out, it offers sign-in. Signed in, it greets the user and
+        lists their roles.
+      x-permission: public
+      responses:
+        "200":
+          description: The home page.
+          content:
+            text/html:
+              schema: { type: string }
+
+  /assets/{name}:
+    get:
+      operationId: getAsset
+      summary: The shared stylesheet and script used by every page
+      x-permission: public
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string, enum: [app.css, app.js] }
+      responses:
+        "200":
+          description: The asset.
+          content:
+            text/css:
+              schema: { type: string }
+            text/javascript:
+              schema: { type: string }
+        "404":
+          description: No such asset.
+
   /auth/login:
     get:
       operationId: getAuthLogin
@@ -123,9 +160,11 @@ paths:
       parameters:
         - { name: __Host-sms_session, in: cookie, schema: { type: string, maxLength: 256 } }
       responses:
-        "204":
-          description: Signed out.
+        "303":
+          description: Signed out. Clears the session cookie and redirects to the home page.
           headers:
+            Location:
+              schema: { type: string }
             Set-Cookie:
               schema: { type: string }
 
@@ -162,20 +201,18 @@ paths:
   /break-glass/assets/{name}:
     get:
       operationId: getBreakGlassAsset
-      summary: Script and style for the break-glass pages
+      summary: Script for the break-glass pages
       x-permission: public
       parameters:
         - name: name
           in: path
           required: true
-          schema: { type: string, enum: [passkey.js, passkey.css] }
+          schema: { type: string, enum: [passkey.js] }
       responses:
         "200":
           description: The asset.
           content:
             text/javascript:
-              schema: { type: string }
-            text/css:
               schema: { type: string }
         "404":
           description: No such asset.

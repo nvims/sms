@@ -12,11 +12,12 @@ and reports to NCVER's STARS through its APIs. RTOs host it themselves.
 Built so far: the platform (configuration, logging, database, migrations,
 HTTP server, health checks, container image), the transactional outbox and
 append-only audit trail, sign-in with OpenID Connect (Google Workspace or
-Microsoft Entra ID), server-side sessions and roles, and a break-glass
-administrator who signs in with a passkey.
+Microsoft Entra ID), server-side sessions and roles, a break-glass
+administrator who signs in with a passkey, and the shared page layout with a
+home page.
 
-Not built yet: student, catalogue and enrolment records, the web interface
-beyond sign-in, STARS reporting, and the RTO install.
+Not built yet: student, catalogue and enrolment records and their pages,
+admin pages, STARS reporting, and the RTO install.
 
 ## Documentation
 
@@ -130,9 +131,10 @@ To try it locally with Google:
    `SMS_OIDC_ISSUER=https://accounts.google.com`, the client ID and secret,
    and either your Workspace domain in `SMS_OIDC_HOSTED_DOMAIN` or, for an
    ordinary Google account, `SMS_OIDC_ALLOW_ANY_GOOGLE_ACCOUNT=true`.
-3. Run the server as above and open `http://localhost:8080/auth/login`
-   (use `localhost`, not `127.0.0.1`, so the cookies match).
-4. You land on `/me`, signed in but with no roles. Give yourself one:
+3. Run the server as above, open `http://localhost:8080` (use `localhost`,
+   not `127.0.0.1`, so the cookies match) and choose **Sign in**.
+4. You land back on the home page, signed in but with no roles. Give
+   yourself one, then reload the page to see it:
 
    ```sh
    go run ./cmd/sms users       # find your issuer and subject
@@ -141,7 +143,7 @@ To try it locally with Google:
 
    With containers, use `docker compose run --rm app users` and so on.
 
-Sign out with `curl -X POST` or a form to `/auth/logout`. Automated tests use
+Sign out with the button in the header. Automated tests use
 an in-process fake identity provider instead of Google, so they need no
 accounts or network.
 

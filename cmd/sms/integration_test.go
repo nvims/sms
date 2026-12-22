@@ -67,7 +67,7 @@ func TestIntegrationMigrateAndReady(t *testing.T) {
 
 	auditor := audit.New(pool, log)
 
-	h, err := newHandler(pool, identity.New(pool, auditor, log, identity.Options{}), auditor, log)
+	h, err := newHandler(pool, identity.New(pool, auditor, log, identity.Options{}), testRenderer(false), auditor, log)
 	if err != nil {
 		t.Fatal(err)
 	}

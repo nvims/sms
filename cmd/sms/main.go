@@ -39,6 +39,7 @@ import (
 	"github.com/nvims/sms/internal/platform/logging"
 	"github.com/nvims/sms/internal/platform/migrate"
 	"github.com/nvims/sms/internal/platform/outbox"
+	"github.com/nvims/sms/internal/platform/web"
 )
 
 const usage = `usage: sms <command>
@@ -162,9 +163,26 @@ func runMigrate(ctx context.Context, cfg config.Config, log *slog.Logger) error 
 	return migrate.Up(ctx, pool, log) //nolint:wrapcheck // already wrapped
 }
 
+// siteNav is the main navigation shown in every page's header. Each link
+// names the permission its page's route declares, so people see only what
+// they can open (ADR 0007).
+var siteNav = []web.NavItem{
+	{Label: "Home", Href: "/", Permission: api.PermissionPublic},
+}
+
+// newRenderer builds the shared page layout.
+func newRenderer(cfg config.Config) *web.Renderer {
+	opts := web.Options{SignOutURL: "/auth/logout", Nav: siteNav}
+	if cfg.OIDC != nil {
+		opts.SignInURL = "/auth/login"
+	}
+
+	return web.MustNew(opts)
+}
+
 // identityOptions maps the configuration onto the identity service.
 func identityOptions(cfg config.Config) identity.Options {
-	opts := identity.Options{PublicURL: cfg.PublicURL}
+	opts := identity.Options{PublicURL: cfg.PublicURL, Pages: newRenderer(cfg)}
 
 	if o := cfg.OIDC; o != nil {
 		opts.OIDC = &identity.OIDCOptions{
@@ -195,7 +213,8 @@ func runServe(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 
 	auditor := audit.New(pool, log)
-	ids := identity.New(pool, auditor, log, identityOptions(cfg))
+	iopts := identityOptions(cfg)
+	ids := identity.New(pool, auditor, log, iopts)
 
 	if err := ids.BreakGlassAvailable(); err != nil {
 		log.WarnContext(ctx, "break-glass administrator unavailable", slog.Any("reason", err))
@@ -205,7 +224,7 @@ func runServe(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	relay := outbox.NewRelay(pool, log, outbox.Options{})
 	relay.Subscribe(audit.OutboxType, auditor.HandleOutbox)
 
-	handler, err := newHandler(pool, ids, auditor, log)
+	handler, err := newHandler(pool, ids, iopts.Pages, auditor, log)
 	if err != nil {
 		return err
 	}
@@ -343,22 +362,23 @@ func dash(s string) string {
 type server struct {
 	*health.Handler
 	*identity.Service
+	*web.Renderer // the shared page assets
 }
 
 var _ api.StrictServerInterface = server{}
 
 // newHandler builds the HTTP handler. From the outside in: request ID,
-// access log, panic recovery, cross-origin (CSRF) protection, session
-// lookup, then the routes generated from the OpenAPI contract with the
-// permission check on every operation.
-func newHandler(db health.Pinger, ids *identity.Service, auditor identity.Auditor, log *slog.Logger) (http.Handler, error) {
+// access log, panic recovery, cross-origin (CSRF) protection, request body
+// cap, session lookup, then the routes generated from the OpenAPI contract
+// with the permission check on every operation.
+func newHandler(db health.Pinger, ids *identity.Service, pages *web.Renderer, auditor identity.Auditor, log *slog.Logger) (http.Handler, error) {
 	perms, err := api.Permissions()
 	if err != nil {
 		return nil, fmt.Errorf("read permissions from the OpenAPI contract: %w", err)
 	}
 
 	strict := api.NewStrictHandlerWithOptions(
-		server{Handler: health.New(db, log), Service: ids},
+		server{Handler: health.New(db, log), Service: ids, Renderer: pages},
 		[]api.StrictMiddlewareFunc{identity.Authorize(perms, auditor)},
 		api.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  httpserver.RequestErrorHandler(log),

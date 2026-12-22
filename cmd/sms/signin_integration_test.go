@@ -63,15 +63,16 @@ func newSignInEnv(t *testing.T, hostedDomain string) *signInEnv {
 	logs := &bytes.Buffer{}
 	log := logging.New(logs, slog.LevelInfo)
 	auditor := audit.New(pool, log)
+	pages := testRenderer(true)
 	ids := identity.New(pool, auditor, log, identity.Options{OIDC: &identity.OIDCOptions{
 		Issuer:       idp.Issuer,
 		ClientID:     idp.ClientID,
 		ClientSecret: idp.ClientSecret,
 		RedirectURL:  idp.RedirectURL,
 		HostedDomain: hostedDomain,
-	}})
+	}, Pages: pages})
 
-	h, err := newHandler(pool, ids, auditor, log)
+	h, err := newHandler(pool, ids, pages, auditor, log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +224,7 @@ func TestIntegrationSignInFlow(t *testing.T) {
 	}
 
 	resp := e.signIn() //nolint:bodyclose // closed by do via t.Cleanup
-	if resp.StatusCode != http.StatusFound || resp.Header.Get("Location") != "/me" {
+	if resp.StatusCode != http.StatusFound || resp.Header.Get("Location") != "/" {
 		body, _ := io.ReadAll(resp.Body)
 		t.Fatalf("callback = %d %q: %s\nlogs:\n%s", resp.StatusCode, resp.Header.Get("Location"), body, e.logs)
 	}
@@ -281,7 +282,7 @@ func TestIntegrationSignInFlow(t *testing.T) {
 
 	logout := e.do(http.MethodPost, e.app.URL+"/auth/logout", []*http.Cookie{session}, //nolint:bodyclose // closed by do via t.Cleanup
 		http.Header{"Sec-Fetch-Site": {"same-origin"}})
-	if logout.StatusCode != http.StatusNoContent {
+	if logout.StatusCode != http.StatusSeeOther || logout.Header.Get("Location") != "/" {
 		t.Fatalf("POST /auth/logout = %d", logout.StatusCode)
 	}
 
@@ -454,7 +455,7 @@ func TestIntegrationSignInNotConfigured(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	auditor := audit.New(pool, log)
 
-	h, err := newHandler(pool, identity.New(pool, auditor, log, identity.Options{}), auditor, log)
+	h, err := newHandler(pool, identity.New(pool, auditor, log, identity.Options{}), testRenderer(false), auditor, log)
 	if err != nil {
 		t.Fatal(err)
 	}

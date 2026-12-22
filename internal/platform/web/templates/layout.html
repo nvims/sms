@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{.Title}} · NVIMS SMS</title>
+<link rel="stylesheet" href="/assets/app.css">
+<script src="/assets/app.js"></script>
+{{- range .Scripts}}
+<script src="{{.}}" defer></script>
+{{- end}}
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <a class="brand" href="/">NVIMS SMS</a>
+  {{- if .Nav}}
+  <nav class="site-nav" aria-label="Main">
+    <ul>
+      {{- range .Nav}}
+      <li><a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}>{{.Label}}</a></li>
+      {{- end}}
+    </ul>
+  </nav>
+  {{- end}}
+  <div class="account">
+    {{- if .Viewer}}
+    <span class="who">{{.Viewer.Name}}</span>
+    <form method="post" action="{{.SignOutURL}}"><button type="submit">Sign out</button></form>
+    {{- else if .SignInURL}}
+    <a class="button" href="{{.SignInURL}}">Sign in</a>
+    {{- end}}
+  </div>
+</header>
+<main id="main" tabindex="-1">
+{{template "main" .Data}}
+</main>
+<footer class="site-footer">
+  <p>NVIMS Student Management System · open source under the MIT licence</p>
+  <button type="button" id="theme-toggle" class="quiet" hidden>Theme: system</button>
+</footer>
+</body>
+</html>

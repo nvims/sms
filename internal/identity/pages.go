@@ -6,77 +6,117 @@ import (
 	"net/http"
 
 	"github.com/nvims/sms/api"
+	"github.com/nvims/sms/internal/platform/web"
 )
 
 //go:embed web
-var web embed.FS
+var pageFiles embed.FS
 
-// pageCSP allows only this origin's own script, style and fetches: no inline
-// script or style, no framing.
-const pageCSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; " +
-	"img-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
-
-// asset is a static file served with security headers.
-type asset struct {
-	name        string
-	contentType string
-	page        bool
+// pages are the identity module's templates, each combined with the shared
+// layout (ADR 0007).
+type pages struct {
+	home, breakGlass, enrol *web.Template
 }
 
-var assets = map[api.GetBreakGlassAssetParamsName]asset{
-	"passkey.js":  {name: "web/passkey.js", contentType: "text/javascript; charset=utf-8"},
-	"passkey.css": {name: "web/passkey.css", contentType: "text/css; charset=utf-8"},
+func newPages(r *web.Renderer) pages {
+	return pages{
+		home:       r.MustParse(pageFiles, "web/home.html"),
+		breakGlass: r.MustParse(pageFiles, "web/break-glass.html"),
+		enrol:      r.MustParse(pageFiles, "web/enrol.html"),
+	}
 }
 
-func (a asset) visit(w http.ResponseWriter) error {
-	body, err := web.ReadFile(a.name)
-	if err != nil {
-		return err //nolint:wrapcheck // embedded at build time; cannot fail
+// Viewer describes the signed-in user, if any, for the page layout. Other
+// modules' pages use it too.
+func Viewer(ctx context.Context) *web.Viewer {
+	p, ok := PrincipalFrom(ctx)
+	if !ok {
+		return nil
 	}
 
-	h := w.Header()
-	h.Set("Content-Type", a.contentType)
-	h.Set("X-Content-Type-Options", "nosniff")
-	h.Set("Referrer-Policy", "no-referrer")
-
-	if a.page {
-		h.Set("Content-Security-Policy", pageCSP)
-		h.Set("Cache-Control", "no-store")
-	} else {
-		h.Set("Cache-Control", "no-cache")
+	name := p.DisplayName
+	if name == "" {
+		name = p.Email
 	}
 
-	w.WriteHeader(http.StatusOK)
-	_, err = w.Write(body)
+	if name == "" {
+		name = "Signed in"
+	}
 
-	return err //nolint:wrapcheck // response already started
+	return web.NewViewer(name, p.Has)
 }
+
+// page is a rendered HTML page.
+type page struct{ web.Response }
+
+// VisitGetHomeResponse implements the generated interface.
+func (p page) VisitGetHomeResponse(w http.ResponseWriter) error { return p.Write(w) }
 
 // VisitGetBreakGlassResponse implements the generated interface.
-func (a asset) VisitGetBreakGlassResponse(w http.ResponseWriter) error { return a.visit(w) }
+func (p page) VisitGetBreakGlassResponse(w http.ResponseWriter) error { return p.Write(w) }
 
 // VisitGetBreakGlassEnrolResponse implements the generated interface.
-func (a asset) VisitGetBreakGlassEnrolResponse(w http.ResponseWriter) error { return a.visit(w) }
+func (p page) VisitGetBreakGlassEnrolResponse(w http.ResponseWriter) error { return p.Write(w) }
 
 // VisitGetBreakGlassAssetResponse implements the generated interface.
-func (a asset) VisitGetBreakGlassAssetResponse(w http.ResponseWriter) error { return a.visit(w) }
+func (p page) VisitGetBreakGlassAssetResponse(w http.ResponseWriter) error { return p.Write(w) }
+
+func (s *Service) render(ctx context.Context, t *web.Template, p web.Page) (page, error) {
+	p.Viewer = Viewer(ctx)
+
+	r, err := t.Render(ctx, http.StatusOK, p)
+
+	return page{r}, err //nolint:wrapcheck // Render names the page
+}
+
+type homeData struct {
+	Name       string
+	SignedIn   bool
+	Roles      []string
+	SignIn     bool
+	BreakGlass bool
+}
+
+// GetHome serves the home page: sign-in when signed out, a greeting and the
+// user's roles when signed in.
+func (s *Service) GetHome(ctx context.Context, _ api.GetHomeRequestObject) (api.GetHomeResponseObject, error) {
+	d := homeData{SignIn: s.opts.OIDC != nil, BreakGlass: s.passkeyErr == nil}
+
+	if p, ok := PrincipalFrom(ctx); ok {
+		d.SignedIn = true
+		d.Name = Viewer(ctx).Name
+		d.Roles = p.Roles
+	}
+
+	return s.render(ctx, s.pages.home, web.Page{Title: "Home", Path: "/", Data: d})
+}
 
 // GetBreakGlass serves the break-glass sign-in page.
-func (s *Service) GetBreakGlass(context.Context, api.GetBreakGlassRequestObject) (api.GetBreakGlassResponseObject, error) {
-	return asset{name: "web/break-glass.html", contentType: "text/html; charset=utf-8", page: true}, nil
+func (s *Service) GetBreakGlass(ctx context.Context, _ api.GetBreakGlassRequestObject) (api.GetBreakGlassResponseObject, error) {
+	return s.render(ctx, s.pages.breakGlass, web.Page{
+		Title: "Break-glass sign-in", Path: "/break-glass", Scripts: []string{passkeyScript},
+	})
 }
 
 // GetBreakGlassEnrol serves the passkey enrolment page.
-func (s *Service) GetBreakGlassEnrol(context.Context, api.GetBreakGlassEnrolRequestObject) (api.GetBreakGlassEnrolResponseObject, error) {
-	return asset{name: "web/enrol.html", contentType: "text/html; charset=utf-8", page: true}, nil
+func (s *Service) GetBreakGlassEnrol(ctx context.Context, _ api.GetBreakGlassEnrolRequestObject) (api.GetBreakGlassEnrolResponseObject, error) {
+	return s.render(ctx, s.pages.enrol, web.Page{
+		Title: "Enrol a break-glass passkey", Path: "/break-glass/enrol", Scripts: []string{passkeyScript},
+	})
 }
 
-// GetBreakGlassAsset serves the pages' script and stylesheet.
+const passkeyScript = "/break-glass/assets/passkey.js"
+
+// GetBreakGlassAsset serves the break-glass pages' passkey script.
 func (s *Service) GetBreakGlassAsset(_ context.Context, req api.GetBreakGlassAssetRequestObject) (api.GetBreakGlassAssetResponseObject, error) {
-	a, ok := assets[req.Name]
-	if !ok {
+	if req.Name != api.PasskeyJs {
 		return api.GetBreakGlassAsset404Response{}, nil
 	}
 
-	return a, nil
+	body, err := pageFiles.ReadFile("web/passkey.js")
+	if err != nil {
+		return nil, err //nolint:wrapcheck // embedded at build time; cannot fail
+	}
+
+	return page{web.Asset(body, "text/javascript; charset=utf-8")}, nil
 }

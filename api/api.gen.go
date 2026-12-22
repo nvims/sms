@@ -56,17 +56,32 @@ func (e WebAuthnCredentialType) Valid() bool {
 	}
 }
 
+// Defines values for GetAssetParamsName.
+const (
+	AppCss GetAssetParamsName = "app.css"
+	AppJs  GetAssetParamsName = "app.js"
+)
+
+// Valid indicates whether the value is a known member of the GetAssetParamsName enum.
+func (e GetAssetParamsName) Valid() bool {
+	switch e {
+	case AppCss:
+		return true
+	case AppJs:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetBreakGlassAssetParamsName.
 const (
-	PasskeyCss GetBreakGlassAssetParamsName = "passkey.css"
-	PasskeyJs  GetBreakGlassAssetParamsName = "passkey.js"
+	PasskeyJs GetBreakGlassAssetParamsName = "passkey.js"
 )
 
 // Valid indicates whether the value is a known member of the GetBreakGlassAssetParamsName enum.
 func (e GetBreakGlassAssetParamsName) Valid() bool {
 	switch e {
-	case PasskeyCss:
-		return true
 	case PasskeyJs:
 		return true
 	default:
@@ -116,6 +131,9 @@ type WebAuthnOptions struct {
 	PublicKey map[string]any `json:"publicKey"`
 }
 
+// GetAssetParamsName defines parameters for GetAsset.
+type GetAssetParamsName string
+
 // GetAuthCallbackParams defines parameters for GetAuthCallback.
 type GetAuthCallbackParams struct {
 	Code                             *string `form:"code,omitempty" json:"code,omitempty"`
@@ -158,6 +176,12 @@ type PostBreakGlassLoginFinishJSONRequestBody = WebAuthnCredential
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetHome Home page
+	// (GET /)
+	GetHome(w http.ResponseWriter, r *http.Request)
+	// GetAsset The shared stylesheet and script used by every page
+	// (GET /assets/{name})
+	GetAsset(w http.ResponseWriter, r *http.Request, name GetAssetParamsName)
 	// GetAuthCallback Finish sign-in
 	// (GET /auth/callback)
 	GetAuthCallback(w http.ResponseWriter, r *http.Request, params GetAuthCallbackParams)
@@ -170,7 +194,7 @@ type ServerInterface interface {
 	// GetBreakGlass Break-glass sign-in page
 	// (GET /break-glass)
 	GetBreakGlass(w http.ResponseWriter, r *http.Request)
-	// GetBreakGlassAsset Script and style for the break-glass pages
+	// GetBreakGlassAsset Script for the break-glass pages
 	// (GET /break-glass/assets/{name})
 	GetBreakGlassAsset(w http.ResponseWriter, r *http.Request, name GetBreakGlassAssetParamsName)
 	// GetBreakGlassEnrol Passkey enrolment page
@@ -207,6 +231,46 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetHome operation middleware
+func (siw *ServerInterfaceWrapper) GetHome(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetHome(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAsset operation middleware
+func (siw *ServerInterfaceWrapper) GetAsset(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "name" -------------
+	var name GetAssetParamsName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAsset(w, r, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetAuthCallback operation middleware
 func (siw *ServerInterfaceWrapper) GetAuthCallback(w http.ResponseWriter, r *http.Request) {
@@ -647,6 +711,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/healthz", wrapper.GetHealthz)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/readyz", wrapper.GetReadyz)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/{$}", wrapper.GetHome)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/assets/{name}", wrapper.GetAsset)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/auth/login", wrapper.GetAuthLogin)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/auth/callback", wrapper.GetAuthCallback)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/auth/logout", wrapper.PostAuthLogout)
@@ -660,6 +726,89 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me", wrapper.GetMe)
 
 	return m
+}
+
+type GetHomeRequestObject struct {
+}
+
+type GetHomeResponseObject interface {
+	VisitGetHomeResponse(w http.ResponseWriter) error
+}
+
+type GetHome200TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetHome200TexthtmlResponse) VisitGetHomeResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetAssetRequestObject struct {
+	Name GetAssetParamsName `json:"name"`
+}
+
+type GetAssetResponseObject interface {
+	VisitGetAssetResponse(w http.ResponseWriter) error
+}
+
+type GetAsset200TextcssResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetAsset200TextcssResponse) VisitGetAssetResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/css")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetAsset200TextjavascriptResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetAsset200TextjavascriptResponse) VisitGetAssetResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/javascript")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetAsset404Response struct {
+}
+
+func (response GetAsset404Response) VisitGetAssetResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
 }
 
 type GetAuthCallbackRequestObject struct {
@@ -791,15 +940,25 @@ type PostAuthLogoutResponseObject interface {
 	VisitPostAuthLogoutResponse(w http.ResponseWriter) error
 }
 
-type PostAuthLogout204ResponseHeaders struct {
+type PostAuthLogout303ResponseHeaders struct {
+	Location  *string
 	SetCookie *string
 }
 
-type PostAuthLogout204Response struct {
-	Headers PostAuthLogout204ResponseHeaders
+type PostAuthLogout303Response struct {
+	Headers PostAuthLogout303ResponseHeaders
 }
 
-func (response PostAuthLogout204Response) VisitPostAuthLogoutResponse(w http.ResponseWriter) error {
+func (response PostAuthLogout303Response) VisitPostAuthLogoutResponse(w http.ResponseWriter) error {
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
 	if response.Headers.SetCookie != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -809,7 +968,7 @@ func (response PostAuthLogout204Response) VisitPostAuthLogoutResponse(w http.Res
 			w.Header().Set("Set-Cookie", v)
 		}
 	}
-	w.WriteHeader(204)
+	w.WriteHeader(303)
 	return nil
 }
 
@@ -846,26 +1005,6 @@ type GetBreakGlassAssetRequestObject struct {
 
 type GetBreakGlassAssetResponseObject interface {
 	VisitGetBreakGlassAssetResponse(w http.ResponseWriter) error
-}
-
-type GetBreakGlassAsset200TextcssResponse struct {
-	Body          io.Reader
-	ContentLength int64
-}
-
-func (response GetBreakGlassAsset200TextcssResponse) VisitGetBreakGlassAssetResponse(w http.ResponseWriter) error {
-
-	w.Header().Set("Content-Type", "text/css")
-	if response.ContentLength != 0 {
-		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
-	}
-	w.WriteHeader(200)
-
-	if closer, ok := response.Body.(io.ReadCloser); ok {
-		defer closer.Close()
-	}
-	_, err := io.Copy(w, response.Body)
-	return err
 }
 
 type GetBreakGlassAsset200TextjavascriptResponse struct {
@@ -1251,6 +1390,12 @@ func (response GetReadyz503JSONResponse) VisitGetReadyzResponse(w http.ResponseW
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// GetHome Home page
+	// (GET /)
+	GetHome(ctx context.Context, request GetHomeRequestObject) (GetHomeResponseObject, error)
+	// GetAsset The shared stylesheet and script used by every page
+	// (GET /assets/{name})
+	GetAsset(ctx context.Context, request GetAssetRequestObject) (GetAssetResponseObject, error)
 	// GetAuthCallback Finish sign-in
 	// (GET /auth/callback)
 	GetAuthCallback(ctx context.Context, request GetAuthCallbackRequestObject) (GetAuthCallbackResponseObject, error)
@@ -1263,7 +1408,7 @@ type StrictServerInterface interface {
 	// GetBreakGlass Break-glass sign-in page
 	// (GET /break-glass)
 	GetBreakGlass(ctx context.Context, request GetBreakGlassRequestObject) (GetBreakGlassResponseObject, error)
-	// GetBreakGlassAsset Script and style for the break-glass pages
+	// GetBreakGlassAsset Script for the break-glass pages
 	// (GET /break-glass/assets/{name})
 	GetBreakGlassAsset(ctx context.Context, request GetBreakGlassAssetRequestObject) (GetBreakGlassAssetResponseObject, error)
 	// GetBreakGlassEnrol Passkey enrolment page
@@ -1332,6 +1477,56 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// GetHome operation middleware
+func (sh *strictHandler) GetHome(w http.ResponseWriter, r *http.Request) {
+	var request GetHomeRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetHome(ctx, request.(GetHomeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetHome")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetHomeResponseObject); ok {
+		if err := validResponse.VisitGetHomeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAsset operation middleware
+func (sh *strictHandler) GetAsset(w http.ResponseWriter, r *http.Request, name GetAssetParamsName) {
+	var request GetAssetRequestObject
+
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAsset(ctx, request.(GetAssetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAsset")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAssetResponseObject); ok {
+		if err := validResponse.VisitGetAssetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetAuthCallback operation middleware
@@ -1682,47 +1877,49 @@ func (sh *strictHandler) GetReadyz(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"s85N3xJiSDOxFWTm8/8OAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -42,7 +42,7 @@ justifies it. The one planned exception is the STARS connector
 | `internal/students` | Student records | Placeholder |
 | `internal/catalogue` | Qualifications, units of competency and courses | Placeholder |
 | `internal/enrolments` | Enrolments of students in qualifications and units | Placeholder |
-| `internal/platform` | Shared infrastructure, with no business rules: config, logging, database, HTTP server, migrations, outbox, test helpers | Built |
+| `internal/platform` | Shared infrastructure, with no business rules: config, logging, database, HTTP server, page layout, migrations, outbox, test helpers | Built |
 
 Each module's public API is the package at `internal/<module>`. Anything
 under `internal/<module>/internal/` (for example the sqlc-generated
@@ -82,8 +82,18 @@ a role grants. A test fails if any operation lacks one, and
 `identity.Authorize` refuses an operation it does not recognise. The routes
 and their permissions are listed in [security.md](security.md#routes).
 
-Pages are server-rendered HTML. So far only the break-glass pages exist,
-embedded in the binary from `internal/identity/web/`.
+## Pages
+
+Pages are server-rendered HTML in one shared layout (ADR 0007).
+`internal/platform/web` holds the layout (header, navigation, sign-in or
+sign-out, footer with the theme toggle), the shared stylesheet and script at
+`/assets/`, and the security headers every page carries. Each module keeps
+its own page templates, embedded in its package. Each defines a `main`
+template that the renderer places in the layout. The main navigation is one
+list in `cmd/sms`, and each link is shown only to people who hold the
+permission its route declares. The pages so far are the home page (`/`) and
+the break-glass pages, all in `internal/identity/web/`. They work without
+JavaScript, except the passkey pages, which need it for WebAuthn.
 
 ## Events between modules: the outbox
 

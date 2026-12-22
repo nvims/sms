@@ -14,6 +14,7 @@ import (
 	"github.com/nvims/sms/internal/audit"
 	"github.com/nvims/sms/internal/identity"
 	"github.com/nvims/sms/internal/platform/config"
+	"github.com/nvims/sms/internal/platform/web"
 )
 
 func TestRunUsage(t *testing.T) {
@@ -75,7 +76,7 @@ func TestHandlerServesContractRoutesOnly(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 
 	// No pool: these requests carry no session cookie, so nothing touches it.
-	h, err := newHandler(fakeDB{}, identity.New(nil, fakeAuditor{}, log, identity.Options{}), fakeAuditor{}, log)
+	h, err := newHandler(fakeDB{}, identity.New(nil, fakeAuditor{}, log, identity.Options{}), testRenderer(false), fakeAuditor{}, log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,4 +119,15 @@ func TestHandlerServesContractRoutesOnly(t *testing.T) {
 			t.Errorf("%s %s: no X-Request-ID header", tt.method, tt.path)
 		}
 	}
+}
+
+// testRenderer is the page layout as runServe builds it, with or without
+// sign-in configured.
+func testRenderer(signIn bool) *web.Renderer {
+	cfg := config.Config{}
+	if signIn {
+		cfg.OIDC = &config.OIDC{}
+	}
+
+	return newRenderer(cfg)
 }

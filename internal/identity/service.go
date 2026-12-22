@@ -15,6 +15,7 @@ import (
 	"golang.org/x/oauth2"
 
 	"github.com/nvims/sms/internal/identity/internal/identitydb"
+	"github.com/nvims/sms/internal/platform/web"
 )
 
 // Cookie names. The __Host- prefix makes the browser insist on Secure,
@@ -63,6 +64,9 @@ type Options struct {
 	// HTTPClient talks to the identity provider. Defaults to one with a
 	// 10-second timeout.
 	HTTPClient *http.Client
+	// Pages renders the module's HTML pages in the shared layout. Defaults
+	// to a layout with no navigation.
+	Pages *web.Renderer
 }
 
 // Service implements sign-in, sessions and role administration. It
@@ -83,6 +87,8 @@ type Service struct {
 	webauthn   *webauthn.WebAuthn
 	rpID       string
 	passkeyErr error
+
+	pages pages
 }
 
 // New returns the identity service.
@@ -96,14 +102,18 @@ func New(pool *pgxpool.Pool, auditor Auditor, log *slog.Logger, opts Options) *S
 	}
 
 	if opts.AfterSignIn == "" {
-		opts.AfterSignIn = "/me"
+		opts.AfterSignIn = "/"
 	}
 
 	if opts.HTTPClient == nil {
 		opts.HTTPClient = &http.Client{Timeout: providerTimeout}
 	}
 
-	s := &Service{pool: pool, q: identitydb.New(pool), auditor: auditor, log: log, opts: opts}
+	if opts.Pages == nil {
+		opts.Pages = web.MustNew(web.Options{SignOutURL: "/auth/logout"})
+	}
+
+	s := &Service{pool: pool, q: identitydb.New(pool), auditor: auditor, log: log, opts: opts, pages: newPages(opts.Pages)}
 	s.webauthn, s.rpID, s.passkeyErr = newWebAuthn(opts.PublicURL)
 
 	return s
