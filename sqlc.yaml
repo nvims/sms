@@ -1,0 +1,41 @@
+# sqlc: type-safe Go from plain, parameterised SQL. Run `go generate ./...`.
+# The schema is read from the migrations, so queries are checked against it.
+version: "2"
+
+overrides:
+  go:
+    overrides:
+      - db_type: uuid
+        go_type: github.com/google/uuid.UUID
+      - db_type: uuid
+        nullable: true
+        go_type: github.com/google/uuid.NullUUID
+      - db_type: timestamptz
+        go_type: time.Time
+      - db_type: timestamptz
+        nullable: true
+        go_type:
+          import: time
+          type: Time
+          pointer: true
+
+sql:
+  - engine: postgresql
+    schema: internal/platform/migrate/sql
+    queries: internal/platform/outbox/queries.sql
+    gen:
+      go:
+        package: outboxdb
+        out: internal/platform/outbox/internal/outboxdb
+        sql_package: pgx/v5
+        omit_unused_structs: true
+
+  - engine: postgresql
+    schema: internal/platform/migrate/sql
+    queries: internal/audit/queries.sql
+    gen:
+      go:
+        package: auditdb
+        out: internal/audit/internal/auditdb
+        sql_package: pgx/v5
+        omit_unused_structs: true

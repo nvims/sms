@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nvims/sms/internal/audit"
 	"github.com/nvims/sms/internal/platform/config"
 )
 
@@ -58,10 +59,14 @@ type fakeDB struct{}
 
 func (fakeDB) Ping(context.Context) error { return nil }
 
+type fakeAuditor struct{}
+
+func (fakeAuditor) Record(context.Context, audit.Event) error { return nil }
+
 func TestHandlerServesContractRoutesOnly(t *testing.T) {
 	t.Parallel()
 
-	h, err := newHandler(fakeDB{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h, err := newHandler(fakeDB{}, fakeAuditor{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

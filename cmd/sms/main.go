@@ -22,6 +22,7 @@ import (
 	"syscall"
 
 	"github.com/nvims/sms/api"
+	"github.com/nvims/sms/internal/audit"
 	"github.com/nvims/sms/internal/identity"
 	"github.com/nvims/sms/internal/platform/config"
 	"github.com/nvims/sms/internal/platform/database"
@@ -29,6 +30,7 @@ import (
 	"github.com/nvims/sms/internal/platform/httpserver"
 	"github.com/nvims/sms/internal/platform/logging"
 	"github.com/nvims/sms/internal/platform/migrate"
+	"github.com/nvims/sms/internal/platform/outbox"
 )
 
 const usage = `usage: sms <command>
@@ -121,7 +123,13 @@ func runServe(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 	defer pool.Close()
 
-	handler, err := newHandler(pool, log)
+	auditor := audit.New(pool, log)
+
+	// The outbox relay delivers events between modules (ADR 0003).
+	relay := outbox.NewRelay(pool, log, outbox.Options{})
+	relay.Subscribe(audit.OutboxType, auditor.HandleOutbox)
+
+	handler, err := newHandler(pool, auditor, log)
 	if err != nil {
 		return err
 	}
@@ -131,9 +139,25 @@ func runServe(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		return fmt.Errorf("listen on %s: %w", cfg.HTTPAddr, err)
 	}
 
-	srv := httpserver.New(cfg.HTTPAddr, handler, log)
+	relayDone := make(chan struct{})
 
-	return httpserver.Serve(ctx, srv, ln, log, httpserver.ShutdownTimeout) //nolint:wrapcheck // already wrapped
+	go func() {
+		defer close(relayDone)
+		relay.Run(ctx)
+	}()
+
+	srv := httpserver.New(cfg.HTTPAddr, handler, log)
+	err = httpserver.Serve(ctx, srv, ln, log, httpserver.ShutdownTimeout)
+
+	// Serve returns after ctx is cancelled (or on a server error); the relay
+	// stops on the same signal and finishes its current batch first.
+	if err != nil {
+		return err //nolint:wrapcheck // already wrapped
+	}
+
+	<-relayDone
+
+	return nil
 }
 
 // server composes the handlers of every module into the generated server
@@ -147,7 +171,7 @@ var _ api.StrictServerInterface = server{}
 // newHandler builds the HTTP handler: routes generated from the OpenAPI
 // contract, the permission check on every operation, and request ID,
 // access logging and panic recovery around everything.
-func newHandler(db health.Pinger, log *slog.Logger) (http.Handler, error) {
+func newHandler(db health.Pinger, auditor identity.Auditor, log *slog.Logger) (http.Handler, error) {
 	perms, err := api.Permissions()
 	if err != nil {
 		return nil, fmt.Errorf("read permissions from the OpenAPI contract: %w", err)
@@ -155,7 +179,7 @@ func newHandler(db health.Pinger, log *slog.Logger) (http.Handler, error) {
 
 	strict := api.NewStrictHandlerWithOptions(
 		server{Handler: health.New(db, log)},
-		[]api.StrictMiddlewareFunc{identity.Authorize(perms, log)},
+		[]api.StrictMiddlewareFunc{identity.Authorize(perms, auditor)},
 		api.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  httpserver.RequestErrorHandler(log),
 			ResponseErrorHandlerFunc: httpserver.ResponseErrorHandler(log),

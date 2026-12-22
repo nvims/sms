@@ -2,88 +2,26 @@ package main
 
 import (
 	"bytes"
-	"context"
-	"crypto/rand"
 	"encoding/json"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
-	"os"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/nvims/sms/internal/audit"
 	"github.com/nvims/sms/internal/platform/config"
 	"github.com/nvims/sms/internal/platform/database"
+	"github.com/nvims/sms/internal/platform/dbtest"
 	"github.com/nvims/sms/internal/platform/logging"
 )
-
-// envTestDatabaseURL names a PostgreSQL server the integration tests may use.
-// The user needs permission to create databases: each run creates its own
-// throwaway database and drops it afterwards.
-const envTestDatabaseURL = "SMS_TEST_DATABASE_URL"
-
-// testDatabase creates an empty database and returns its URL. Without
-// SMS_TEST_DATABASE_URL the test is skipped locally, but fails in CI so the
-// integration tests can never be skipped silently there.
-func testDatabase(t *testing.T) string {
-	t.Helper()
-
-	adminURL := os.Getenv(envTestDatabaseURL)
-	if adminURL == "" {
-		if os.Getenv("CI") != "" {
-			t.Fatalf("%s must be set in CI", envTestDatabaseURL)
-		}
-
-		t.Skipf("%s not set; start the compose db to run integration tests (see README)", envTestDatabaseURL)
-	}
-
-	admin, err := pgx.Connect(t.Context(), adminURL)
-	if err != nil {
-		t.Fatalf("connect to %s: %v", envTestDatabaseURL, err)
-	}
-	defer func() { _ = admin.Close(context.WithoutCancel(t.Context())) }()
-
-	name := "sms_test_" + strings.ToLower(rand.Text())
-	ident := pgx.Identifier{name}.Sanitize() //nolint:misspell // pgx API name
-
-	if _, err := admin.Exec(t.Context(), "CREATE DATABASE "+ident); err != nil {
-		t.Fatalf("create test database: %v", err)
-	}
-
-	t.Cleanup(func() {
-		ctx := context.WithoutCancel(t.Context())
-
-		c, err := pgx.Connect(ctx, adminURL)
-		if err != nil {
-			t.Errorf("drop test database: %v", err)
-
-			return
-		}
-		defer func() { _ = c.Close(ctx) }()
-
-		if _, err := c.Exec(ctx, "DROP DATABASE "+ident+" WITH (FORCE)"); err != nil {
-			t.Errorf("drop test database: %v", err)
-		}
-	})
-
-	u, err := url.Parse(adminURL)
-	if err != nil {
-		t.Fatalf("parse %s: %v", envTestDatabaseURL, err)
-	}
-
-	u.Path = "/" + name
-
-	return u.String()
-}
 
 func TestIntegrationMigrateAndReady(t *testing.T) {
 	t.Parallel()
 
-	dbURL := testDatabase(t)
+	dbURL := dbtest.EmptyURL(t)
 	getenv := func(k string) string {
 		if k == config.EnvDatabaseURL {
 			return dbURL
@@ -124,7 +62,9 @@ func TestIntegrationMigrateAndReady(t *testing.T) {
 
 	var logs bytes.Buffer
 
-	h, err := newHandler(pool, logging.New(&logs, slog.LevelInfo))
+	log := logging.New(&logs, slog.LevelInfo)
+
+	h, err := newHandler(pool, audit.New(pool, log), log)
 	if err != nil {
 		t.Fatal(err)
 	}

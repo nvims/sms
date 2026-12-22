@@ -106,5 +106,15 @@ Without that variable they are skipped locally; in CI they always run.
   `go generate ./...` and commit the output. Every operation must declare the
   permission it requires in `x-permission`; a test fails if one is missing.
 - **Database:** add a SQL file to `internal/platform/migrate/sql/`, numbered
-  after the last one (`00002_description.sql`), with `-- +goose Up` and
+  after the last one (e.g. `00003_description.sql`), with `-- +goose Up` and
   `-- +goose Down` sections.
+- **Queries:** write SQL in the owning package's `queries.sql`, list it in
+  `sqlc.yaml`, then run `go generate ./...` (sqlc) and commit the output.
+  Never build SQL strings.
+- **Events between modules:** write an `outbox.Message` with `outbox.Write`
+  inside the transaction that makes the change; subscribe a handler to its
+  type in `cmd/sms`. Handlers must be idempotent (ADR 0003).
+- **Security events:** use `audit.Recorder.Record` for events with no change
+  (sign-in, access denied, record viewed). For changes, write
+  `audit.OutboxMessage` in the same transaction. Identifiers and codes only:
+  never personal details.
