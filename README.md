@@ -1,2 +1,90 @@
 # sms
-Open-source Student Management System for Australian RTOs, built for the VET Information Standard
+
+Open-source Student Management System for Australian RTOs, built for the VET
+Information Standard.
+
+Early development: use synthetic data only. Never put real student data in a
+development or test database.
+
+## Run it locally
+
+You need Go (the version in `go.mod` is fetched automatically), Docker with
+Compose, and `make`.
+
+1. **Create your local settings.** `.env` is gitignored and holds dev-only
+   values:
+
+   ```sh
+   cp example.env .env
+   ```
+
+2. **Start PostgreSQL 19.** It listens on `127.0.0.1:5432` only:
+
+   ```sh
+   docker compose up -d --wait db
+   ```
+
+3. **Load the settings into your shell.** The `sms` binary reads only
+   environment variables, never `.env` itself:
+
+   ```sh
+   set -a; . ./.env; set +a
+   ```
+
+4. **Apply the database migrations.** They never run automatically:
+
+   ```sh
+   go run ./cmd/sms migrate
+   ```
+
+5. **Run the server:**
+
+   ```sh
+   go run ./cmd/sms serve
+   ```
+
+6. **Check it:**
+
+   ```sh
+   curl -i http://127.0.0.1:8080/healthz   # 200 while the process is alive
+   curl -i http://127.0.0.1:8080/readyz    # 200 when the database is reachable, else 503
+   ```
+
+Stop the server with Ctrl+C: it stops accepting connections and waits up to
+20 seconds for requests in flight. Stop the database with
+`docker compose down`; add `-v` to delete its data too.
+
+### Configuration
+
+| Variable           | Required | Default | Meaning                                    |
+| ------------------ | -------- | ------- | ------------------------------------------ |
+| `SMS_DATABASE_URL` | yes      |         | PostgreSQL URL. Use `sslmode=verify-full` anywhere but loopback. |
+| `SMS_HTTP_ADDR`    | no       | `:8080` | Address the HTTP server listens on.        |
+| `SMS_LOG_LEVEL`    | no       | `info`  | `debug`, `info`, `warn` or `error`.        |
+
+The service exits at startup with a message naming every missing or invalid
+variable. Logs are JSON on standard output, with UTC timestamps and a
+`request_id` on every request (also returned in the `X-Request-ID` header).
+
+## Checks and tests
+
+```sh
+make check
+```
+
+runs the format check, image pin check, lint, tests and vulnerability scan.
+It must pass before any change is done, and CI runs it on every pull request.
+
+The integration tests need a database. With the compose database running and
+`.env` loaded (step 3), `SMS_TEST_DATABASE_URL` is set and `make check` runs
+them. Each run creates its own throwaway database and drops it afterwards.
+Without that variable they are skipped locally; in CI they always run.
+
+## Changing the API or the database
+
+- **API:** edit `api/openapi.yaml` (contract first), then run
+  `go generate ./...` and commit the output. Every operation must declare the
+  permission it requires in `x-permission`; a test fails if one is missing.
+- **Database:** add a SQL file to `internal/platform/migrate/sql/`, numbered
+  after the last one (`00002_description.sql`), with `-- +goose Up` and
+  `-- +goose Down` sections.

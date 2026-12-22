@@ -26,8 +26,9 @@ profile.cov
 go.work
 go.work.sum
 
-# env file
+# env files (the dev-only template is example.env)
 .env
+.env.*
 
 # Editor/IDE
 # .idea/

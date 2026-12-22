@@ -17,3 +17,10 @@ updates:
     groups:
       go-modules:
         patterns: ["*"]
+
+  # compose.yaml: the PostgreSQL image digest. The CI service container uses
+  # the same image; update it in the same PR (make check enforces this).
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly

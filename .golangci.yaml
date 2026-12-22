@@ -25,12 +25,10 @@ linters:
       # that module: only code inside the module may import it.
       # depguard matches deny entries by prefix, so the trailing slash denies
       # subpackages while leaving the module's root package importable.
+      # internal/platform is the exception: it is shared infrastructure
+      # (config, logging, database, HTTP server), so its subpackages are its
+      # public API. It must not depend on business modules.
       rules:
-        platform-internals:
-          files: ["$all", "!**/internal/platform/**"]
-          deny:
-            - pkg: github.com/nvims/sms/internal/platform/
-              desc: "internals of the platform module; use the public API in package internal/platform"
         identity-internals:
           files: ["$all", "!**/internal/identity/**"]
           deny:
