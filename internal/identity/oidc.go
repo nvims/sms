@@ -300,14 +300,17 @@ func (r redirect) VisitGetAuthLoginResponse(w http.ResponseWriter) error { retur
 // VisitGetAuthCallbackResponse implements api.GetAuthCallbackResponseObject.
 func (r redirect) VisitGetAuthCallbackResponse(w http.ResponseWriter) error { return r.visit(w) }
 
-// signedOut is the 204 answer to sign-out, clearing the session cookie.
+// signedOut answers sign-out: it clears the session cookie and sends the
+// browser to the home page. 303 makes the browser follow with a GET after
+// the sign-out form's POST.
 type signedOut struct{}
 
 // VisitPostAuthLogoutResponse implements api.PostAuthLogoutResponseObject.
 func (signedOut) VisitPostAuthLogoutResponse(w http.ResponseWriter) error {
 	http.SetCookie(w, clearCookie(SessionCookie))
+	w.Header().Set("Location", "/")
 	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusNoContent)
+	w.WriteHeader(http.StatusSeeOther)
 
 	return nil
 }

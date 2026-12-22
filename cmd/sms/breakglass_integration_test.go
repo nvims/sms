@@ -73,7 +73,7 @@ func newBreakGlassEnv(t *testing.T) *breakGlassEnv {
 		t.Fatal(err)
 	}
 
-	h, err := newHandler(pool, ids, auditor, log)
+	h, err := newHandler(pool, ids, testRenderer(false), auditor, log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +266,7 @@ func TestIntegrationBreakGlass(t *testing.T) {
 	}
 
 	for path, want := range map[string]int{
-		"/break-glass/assets/passkey.js": http.StatusOK, "/break-glass/assets/passkey.css": http.StatusOK,
+		"/break-glass/assets/passkey.js": http.StatusOK, "/break-glass/assets/passkey.css": http.StatusNotFound,
 		"/break-glass/assets/secrets.txt": http.StatusNotFound,
 	} {
 		resp, err := client.Get(e.app.URL + path) //nolint:noctx // test
@@ -491,7 +491,7 @@ func TestIntegrationBreakGlassNotConfigured(t *testing.T) {
 			t.Errorf("public URL %q: break-glass reported available", publicURL)
 		}
 
-		h, err := newHandler(pool, ids, auditor, log)
+		h, err := newHandler(pool, ids, testRenderer(false), auditor, log)
 		if err != nil {
 			t.Fatal(err)
 		}

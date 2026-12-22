@@ -13,6 +13,7 @@ within them.
 | [0004](0004-sign-in-with-openid-connect.md) | Sign-in with OpenID Connect | Accepted |
 | [0005](0005-sessions-login-state-and-roles.md) | Sessions, login state and roles: implementation | Accepted |
 | [0006](0006-break-glass-administrator-passkeys.md) | Break-glass administrator with passkeys | Accepted |
+| [0007](0007-server-rendered-pages-and-shared-layout.md) | Server-rendered pages in one shared layout | Proposed |
 
 ## When to write one
 

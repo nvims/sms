@@ -1,0 +1,24 @@
+{{define "main"}}
+{{- if .SignedIn}}
+<h1>Welcome, {{.Name}}</h1>
+{{- if .Roles}}
+<p>Your roles: {{range $i, $r := .Roles}}{{if $i}}, {{end}}<strong>{{$r}}</strong>{{end}}.</p>
+{{- else}}
+<p class="notice">You are signed in, but you have no roles yet, so there is
+nothing you can open. Ask your SMS administrator to give you access.</p>
+{{- end}}
+{{- else}}
+<div class="narrow">
+<h1>NVIMS Student Management System</h1>
+{{- if .SignIn}}
+<p>Sign in with your organisation account.</p>
+<p><a class="button primary" href="/auth/login">Sign in</a></p>
+{{- else}}
+<p class="notice">Sign-in is not configured on this server yet.</p>
+{{- end}}
+{{- if .BreakGlass}}
+<p class="muted">Emergency administrator? Use <a href="/break-glass">break-glass sign-in</a>.</p>
+{{- end}}
+</div>
+{{- end}}
+{{end}}

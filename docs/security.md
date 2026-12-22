@@ -78,14 +78,16 @@ roles.
 
 | Method and path | Permission | Purpose |
 | --------------- | ---------- | ------- |
+| `GET /` | `public` | Home page: sign-in when signed out, the user's roles when signed in |
+| `GET /assets/{name}` | `public` | The shared stylesheet and script |
 | `GET /healthz` | `public` | Liveness |
 | `GET /readyz` | `public` | Readiness (database reachable) |
 | `GET /auth/login` | `public` | Start OIDC sign-in |
 | `GET /auth/callback` | `public` | Finish OIDC sign-in |
-| `POST /auth/logout` | `public` | Sign out |
+| `POST /auth/logout` | `public` | Sign out, then redirect (303) to the home page |
 | `GET /break-glass` | `public` | Break-glass sign-in page |
 | `GET /break-glass/enrol` | `public` | Passkey enrolment page (needs a link from the CLI) |
-| `GET /break-glass/assets/{name}` | `public` | The pages' script and stylesheet |
+| `GET /break-glass/assets/{name}` | `public` | The passkey script |
 | `POST /break-glass/enrol/options` | `public` | Start registering a passkey (needs a valid enrolment token) |
 | `POST /break-glass/enrol/finish` | `public` | Finish registering a passkey |
 | `POST /break-glass/login/options` | `public` | Start a passkey sign-in |
@@ -101,13 +103,26 @@ the permission. Either way it is recorded as an `access.denied` event.
 
 ## Pages
 
-The break-glass pages are sent with a strict Content Security Policy:
-`default-src 'none'`, and only same-origin scripts, styles and connections.
-They have no inline script or style, and set `frame-ancestors 'none'`.
-Both pages and assets are sent with `X-Content-Type-Options: nosniff` and
-`Referrer-Policy: no-referrer`; pages are `Cache-Control: no-store`. The
-enrolment token travels in the URL fragment, which browsers never send to the
-server, and the page removes it from the address bar once it has read it.
+Every page is rendered in the shared layout (ADR 0007) by Go's
+`html/template`, which escapes everything it inserts according to where it
+goes. Every page is sent with:
+
+- a strict Content Security Policy: `default-src 'none'`, only same-origin
+  scripts, styles, images and connections, `form-action 'self'`,
+  `base-uri 'none'` and `frame-ancestors 'none'`. Pages have no inline
+  script or style, and a test checks the layout for them;
+- `Cache-Control: no-store`, because pages can show personal details;
+- `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and
+  `Cross-Origin-Opener-Policy: same-origin`.
+
+Assets get `nosniff`, `no-referrer` and `Cache-Control: no-cache`.
+Navigation links are hidden from people without the permission the linked
+route declares. That is presentation only: the route's own permission check
+is the access control.
+
+On the break-glass enrolment page, the enrolment token travels in the URL
+fragment, which browsers never send to the server. The page removes it from
+the address bar once it has read it.
 
 ## Transport
 

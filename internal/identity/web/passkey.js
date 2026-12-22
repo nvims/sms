@@ -1,34 +1,10 @@
-// Break-glass passkey pages: theme toggle, passkey enrolment and sign-in.
+// Break-glass passkey pages: passkey enrolment and sign-in. The theme
+// toggle is in the shared /assets/app.js.
 // Binary WebAuthn fields travel as base64url JSON; the conversion is done
 // here so it works in browsers without PublicKeyCredential.parse*FromJSON.
 "use strict";
 
 (() => {
-  // ---- Theme: system, light or dark, remembered in this browser. ----
-  const themes = ["system", "light", "dark"];
-  const root = document.documentElement;
-
-  const applyTheme = (theme) => {
-    if (theme === "system") {
-      delete root.dataset.theme;
-    } else {
-      root.dataset.theme = theme;
-    }
-    const button = document.getElementById("theme-toggle");
-    if (button) button.textContent = "Theme: " + theme;
-  };
-
-  const storedTheme = () => {
-    try {
-      const t = localStorage.getItem("sms-theme");
-      return themes.includes(t) ? t : "system";
-    } catch {
-      return "system";
-    }
-  };
-
-  applyTheme(storedTheme());
-
   // ---- base64url <-> ArrayBuffer ----
   const fromB64url = (s) => {
     const b64 = s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=");
@@ -109,20 +85,9 @@
   };
 
   document.addEventListener("DOMContentLoaded", () => {
-    const themeButton = document.getElementById("theme-toggle");
-    if (themeButton) {
-      themeButton.addEventListener("click", () => {
-        const next = themes[(themes.indexOf(storedTheme()) + 1) % themes.length];
-        try {
-          localStorage.setItem("sms-theme", next);
-        } catch {
-          // storage blocked: apply for this page only
-        }
-        applyTheme(next);
-      });
-    }
-
-    const page = document.body.dataset.page;
+    const container = document.querySelector("[data-passkey]");
+    if (!container) return;
+    const page = container.dataset.passkey;
     const start = document.getElementById("start");
     const status = document.getElementById("status");
     if (!start || !status) return;
@@ -161,7 +126,7 @@
         } else {
           await signIn();
           show("Signed in.");
-          location.assign("/me");
+          location.assign("/");
         }
       } catch (err) {
         const message = err && err.name === "NotAllowedError"
