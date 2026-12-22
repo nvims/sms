@@ -14,6 +14,7 @@ within them.
 | [0005](0005-sessions-login-state-and-roles.md) | Sessions, login state and roles: implementation | Accepted |
 | [0006](0006-break-glass-administrator-passkeys.md) | Break-glass administrator with passkeys | Accepted |
 | [0007](0007-server-rendered-pages-and-shared-layout.md) | Server-rendered pages in one shared layout | Accepted |
+| [0008](0008-rate-limiting-sign-in.md) | Rate limiting the sign-in endpoints: in-process, per client, declared in the contract | Accepted |
 
 ## When to write one
 

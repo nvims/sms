@@ -1,6 +1,6 @@
 # 8. Rate limiting the sign-in endpoints: in-process, per client, declared in the contract
 
-- Status: Proposed
+- Status: Accepted (2026-12-23)
 - Date proposed: 2026-12-23
 
 ## Context
