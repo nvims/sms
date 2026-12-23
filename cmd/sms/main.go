@@ -47,6 +47,7 @@ import (
 	"github.com/nvims/sms/internal/platform/outbox"
 	"github.com/nvims/sms/internal/platform/ratelimit"
 	"github.com/nvims/sms/internal/platform/web"
+	"github.com/nvims/sms/internal/students"
 )
 
 const usage = `usage: sms <command>
@@ -175,6 +176,7 @@ func runMigrate(ctx context.Context, cfg config.Config, log *slog.Logger) error 
 // they can open (ADR 0007).
 var siteNav = []web.NavItem{
 	{Label: "Home", Href: "/", Permission: api.PermissionPublic},
+	{Label: "Students", Href: "/students", Permission: students.PermRead},
 	{Label: "Catalogue", Href: "/catalogue", Permission: catalogue.PermRead},
 }
 
@@ -188,11 +190,22 @@ func newRenderer(cfg config.Config) *web.Renderer {
 	return web.MustNew(opts)
 }
 
-// newCatalogue builds the catalogue module. Who is signed in comes from the
-// identity module's public interface, passed in so the catalogue does not
-// import identity.
-func newCatalogue(pool *pgxpool.Pool, auditor catalogue.Auditor, log *slog.Logger, pages *web.Renderer) *catalogue.Service {
-	return catalogue.New(pool, auditor, log, catalogue.Options{Pages: pages, Viewer: identity.Viewer, Actor: actorID})
+// modules are the business modules whose operations the server exposes.
+type modules struct {
+	identity  *identity.Service
+	catalogue *catalogue.Service
+	students  *students.Service
+}
+
+// newModules builds the modules that sit behind identity. Who is signed in
+// comes from the identity module's public interface, passed in so they do
+// not import identity.
+func newModules(pool *pgxpool.Pool, ids *identity.Service, auditor catalogue.Auditor, log *slog.Logger, pages *web.Renderer) modules {
+	return modules{
+		identity:  ids,
+		catalogue: catalogue.New(pool, auditor, log, catalogue.Options{Pages: pages, Viewer: identity.Viewer, Actor: actorID}),
+		students:  students.New(pool, auditor, log, students.Options{Pages: pages, Viewer: identity.Viewer, Actor: actorID}),
+	}
 }
 
 // actorID is the signed-in user's ID, or uuid.Nil.
@@ -253,7 +266,7 @@ func runServe(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 			"so every client behind the reverse proxy shares one limit")
 	}
 
-	handler, err := newHandler(pool, ids, newCatalogue(pool, auditor, log, iopts.Pages), iopts.Pages, auditor,
+	handler, err := newHandler(pool, newModules(pool, ids, auditor, log, iopts.Pages), iopts.Pages, auditor,
 		newLimits(cfg.TrustedProxies), log)
 	if err != nil {
 		return err
@@ -437,12 +450,17 @@ type server struct {
 	*health.Handler
 	*identity.Service
 	*catalogueService
+	*studentsService
 	*web.Renderer // the shared page assets
 }
 
-// catalogueService names the embedded catalogue field, which would
-// otherwise clash with identity's (both types are called Service).
-type catalogueService = catalogue.Service
+// catalogueService and studentsService name the embedded module fields,
+// which would otherwise clash with identity's (every type is called
+// Service).
+type (
+	catalogueService = catalogue.Service
+	studentsService  = students.Service
+)
 
 var _ api.StrictServerInterface = server{}
 
@@ -450,7 +468,7 @@ var _ api.StrictServerInterface = server{}
 // access log, panic recovery, cross-origin (CSRF) protection, request body
 // cap, session lookup, then the routes generated from the OpenAPI contract
 // with the rate limit and the permission check on every operation.
-func newHandler(db health.Pinger, ids *identity.Service, cat *catalogue.Service, pages *web.Renderer, auditor identity.Auditor, lim limits, log *slog.Logger) (http.Handler, error) {
+func newHandler(db health.Pinger, mods modules, pages *web.Renderer, auditor identity.Auditor, lim limits, log *slog.Logger) (http.Handler, error) {
 	perms, err := api.Permissions()
 	if err != nil {
 		return nil, fmt.Errorf("read permissions from the OpenAPI contract: %w", err)
@@ -468,7 +486,10 @@ func newHandler(db health.Pinger, ids *identity.Service, cat *catalogue.Service,
 	}
 
 	strict := api.NewStrictHandlerWithOptions(
-		server{Handler: health.New(db, log), Service: ids, catalogueService: cat, Renderer: pages},
+		server{
+			Handler: health.New(db, log), Service: mods.identity, catalogueService: mods.catalogue,
+			studentsService: mods.students, Renderer: pages,
+		},
 		// The last runs first: the rate limit, then the permission check.
 		[]api.StrictMiddlewareFunc{
 			identity.Authorize(perms, auditor),
@@ -484,11 +505,12 @@ func newHandler(db health.Pinger, ids *identity.Service, cat *catalogue.Service,
 		ErrorHandlerFunc: httpserver.RequestErrorHandler(log),
 	})
 
-	h := ids.SessionMiddleware(routes)
+	h := mods.identity.SessionMiddleware(routes)
 	h = http.MaxBytesHandler(h, maxRequestBody)
 	// Refuses unsafe (POST, PUT, DELETE...) cross-origin browser requests,
 	// using Sec-Fetch-Site or Origin. Go's standard library implementation.
 	h = http.NewCrossOriginProtection().Handler(h)
+	h = httpserver.NoStore(h)
 	h = httpserver.Recover(log)(h)
 	h = httpserver.AccessLog(log)(h)
 	h = httpserver.RequestID(h)

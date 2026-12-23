@@ -1,0 +1,35 @@
+{{define "main"}}
+<h1>Students</h1>
+{{- if .CanManage}}
+<p><a class="button primary" href="/students/new">Add a student</a></p>
+{{- end}}
+
+<form method="get" action="/students" class="toolbar" role="search" aria-label="Search students">
+<div class="field">
+<label for="q">Name, student identifier or USI</label>
+{{- with .Errors.q}}<span class="error" id="q-error">{{.}}</span>{{end}}
+<input type="search" id="q" name="q" value="{{.Query}}" maxlength="100" autocomplete="off"{{if .Errors.q}} aria-invalid="true" aria-describedby="q-error"{{end}}>
+</div>
+<button type="submit">Search</button>
+</form>
+<p class="muted">Searches and records you open are recorded in the audit trail.</p>
+
+{{- if .Students}}
+<div class="table-wrap">
+<table>
+<caption>{{len .Students}} result{{if ne (len .Students) 1}}s{{end}}{{if .Truncated}} (the first {{len .Students}}; narrow the search to see the rest){{end}}</caption>
+<thead><tr><th scope="col">Name</th><th scope="col">Student identifier</th></tr></thead>
+<tbody>
+{{- range .Students}}
+<tr>
+<td><a href="/students/{{.ID}}">{{.SortName}}</a></td>
+<td>{{.StudentIdentifier}}</td>
+</tr>
+{{- end}}
+</tbody>
+</table>
+</div>
+{{- else if not .Errors}}
+<p class="notice">{{if .Query}}No student matches.{{else}}No students yet.{{end}}{{if .CanManage}} <a href="/students/new">Add a student</a>.{{end}}</p>
+{{- end}}
+{{end}}

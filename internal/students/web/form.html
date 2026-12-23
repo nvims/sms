@@ -1,0 +1,118 @@
+{{define "main"}}
+{{- $e := .Errors}}{{$v := .Values}}
+<div class="narrow">
+<h1>{{if .New}}Add a student{{else}}Change student {{index $v "student_identifier"}}{{end}}</h1>
+{{template "error-summary" .Errors}}
+<p class="muted">Fields follow the VET Information Standard. Record what the student gave on their enrolment form,
+and check the name and date of birth against their identification.</p>
+<form method="post" action="{{if .New}}/students/new{{else}}/students/{{.ID}}/edit{{end}}" novalidate autocomplete="off">
+
+<div class="field">
+<label for="student_identifier">Student identifier</label>
+<span class="hint" id="student_identifier-hint">{{if .New}}Leave blank to have the next number assigned, or enter the student's number from your previous system.{{else}}The RTO's number for this student. It should not change once reported to STARS.{{end}} Up to 10 characters.</span>
+{{- with index $e "student_identifier"}}<span class="error" id="student_identifier-error">{{.}}</span>{{end}}
+<input type="text" id="student_identifier" name="student_identifier" value="{{index $v "student_identifier"}}" maxlength="10" spellcheck="false" aria-describedby="student_identifier-hint{{if index $e "student_identifier"}} student_identifier-error{{end}}"{{if index $e "student_identifier"}} aria-invalid="true"{{end}}>
+</div>
+
+<fieldset class="group">
+<legend>Name</legend>
+<span class="hint">A student with only one name has a first given name or a family name only.</span>
+<div class="field">
+<label for="person_title">Title <span class="muted">(optional)</span></label>
+{{- with index $e "person_title"}}<span class="error" id="person_title-error">{{.}}</span>{{end}}
+<input type="text" id="person_title" name="person_title" value="{{index $v "person_title"}}" maxlength="4" class="short"{{if index $e "person_title"}} aria-invalid="true" aria-describedby="person_title-error"{{end}}>
+</div>
+<div class="field">
+<label for="first_given_name">First given name</label>
+{{- with index $e "first_given_name"}}<span class="error" id="first_given_name-error">{{.}}</span>{{end}}
+<input type="text" id="first_given_name" name="first_given_name" value="{{index $v "first_given_name"}}" maxlength="40" spellcheck="false"{{if index $e "first_given_name"}} aria-invalid="true" aria-describedby="first_given_name-error"{{end}}>
+</div>
+<div class="field">
+<label for="other_given_name">Other given name</label>
+{{- with index $e "other_given_name"}}<span class="error" id="other_given_name-error">{{.}}</span>{{end}}
+<input type="text" id="other_given_name" name="other_given_name" value="{{index $v "other_given_name"}}" maxlength="40" spellcheck="false"{{if index $e "other_given_name"}} aria-invalid="true" aria-describedby="other_given_name-error"{{end}}>
+</div>
+<div class="field">
+<label for="family_name">Family name</label>
+{{- with index $e "family_name"}}<span class="error" id="family_name-error">{{.}}</span>{{end}}
+<input type="text" id="family_name" name="family_name" value="{{index $v "family_name"}}" maxlength="40" spellcheck="false"{{if index $e "family_name"}} aria-invalid="true" aria-describedby="family_name-error"{{end}}>
+</div>
+</fieldset>
+
+<div class="field">
+<label for="date_of_birth">Date of birth</label>
+{{- with index $e "date_of_birth"}}<span class="error" id="date_of_birth-error">{{.}}</span>{{end}}
+<input type="date" id="date_of_birth" name="date_of_birth" value="{{index $v "date_of_birth"}}" min="1900-01-01"{{if index $e "date_of_birth"}} aria-invalid="true" aria-describedby="date_of_birth-error"{{end}}>
+</div>
+<div class="field">
+<label for="date_of_birth_accuracy">How accurate is the date of birth?</label>
+<span class="hint" id="date_of_birth_accuracy-hint">Used only when a date of birth is entered.</span>
+{{- with index $e "date_of_birth_accuracy"}}<span class="error" id="date_of_birth_accuracy-error">{{.}}</span>{{end}}
+<select id="date_of_birth_accuracy" name="date_of_birth_accuracy" aria-describedby="date_of_birth_accuracy-hint{{if index $e "date_of_birth_accuracy"}} date_of_birth_accuracy-error{{end}}"{{if index $e "date_of_birth_accuracy"}} aria-invalid="true"{{end}}>
+{{- range .Accuracies}}
+<option value="{{.Value}}"{{if eq .Value (index $v "date_of_birth_accuracy")}} selected{{end}}>{{.Label}}</option>
+{{- end}}
+</select>
+</div>
+
+<div class="field">
+<label for="gender">Gender</label>
+{{- with index $e "gender"}}<span class="error" id="gender-error">{{.}}</span>{{end}}
+<select id="gender" name="gender"{{if index $e "gender"}} aria-invalid="true" aria-describedby="gender-error"{{end}}>
+<option value="">Not recorded</option>
+{{- range .Genders}}
+<option value="{{.Value}}"{{if eq .Value (index $v "gender")}} selected{{end}}>{{.Label}}</option>
+{{- end}}
+</select>
+</div>
+
+<fieldset class="group">
+<legend>Unique student identifier (USI)</legend>
+<div class="field">
+<label for="usi">USI</label>
+<span class="hint" id="usi-hint">10 letters and digits. Needed before a certificate or statement of attainment is issued.</span>
+{{- with index $e "usi"}}<span class="error" id="usi-error">{{.}}</span>{{end}}
+<input type="text" id="usi" name="usi" value="{{index $v "usi"}}" maxlength="16" spellcheck="false" autocapitalize="characters" aria-describedby="usi-hint{{if index $e "usi"}} usi-error{{end}}"{{if index $e "usi"}} aria-invalid="true"{{end}}>
+</div>
+<div class="field">
+<label class="choice"><input type="checkbox" id="usi_exempt" name="usi_exempt" value="on"{{if .USIExempt}} checked{{end}}> Individual exemption (INDIV)</label>
+<span class="hint">Only for a student exempted by the Student Identifiers Registrar. Tick this only after sighting the Registrar's exemption letter, and leave the USI blank.</span>
+</div>
+</fieldset>
+
+<fieldset class="group">
+<legend>Contact</legend>
+<div class="field">
+<label for="email_primary">Email</label>
+{{- with index $e "email_primary"}}<span class="error" id="email_primary-error">{{.}}</span>{{end}}
+<input type="email" id="email_primary" name="email_primary" value="{{index $v "email_primary"}}" maxlength="80" spellcheck="false"{{if index $e "email_primary"}} aria-invalid="true" aria-describedby="email_primary-error"{{end}}>
+</div>
+<div class="field">
+<label for="email_secondary">Other email</label>
+{{- with index $e "email_secondary"}}<span class="error" id="email_secondary-error">{{.}}</span>{{end}}
+<input type="email" id="email_secondary" name="email_secondary" value="{{index $v "email_secondary"}}" maxlength="80" spellcheck="false"{{if index $e "email_secondary"}} aria-invalid="true" aria-describedby="email_secondary-error"{{end}}>
+</div>
+<div class="field">
+<label for="mobile_phone">Mobile</label>
+{{- with index $e "mobile_phone"}}<span class="error" id="mobile_phone-error">{{.}}</span>{{end}}
+<input type="tel" id="mobile_phone" name="mobile_phone" value="{{index $v "mobile_phone"}}" maxlength="20"{{if index $e "mobile_phone"}} aria-invalid="true" aria-describedby="mobile_phone-error"{{end}}>
+</div>
+<div class="field">
+<label for="home_phone">Home phone</label>
+{{- with index $e "home_phone"}}<span class="error" id="home_phone-error">{{.}}</span>{{end}}
+<input type="tel" id="home_phone" name="home_phone" value="{{index $v "home_phone"}}" maxlength="20"{{if index $e "home_phone"}} aria-invalid="true" aria-describedby="home_phone-error"{{end}}>
+</div>
+<div class="field">
+<label for="work_phone">Work phone</label>
+{{- with index $e "work_phone"}}<span class="error" id="work_phone-error">{{.}}</span>{{end}}
+<input type="tel" id="work_phone" name="work_phone" value="{{index $v "work_phone"}}" maxlength="20"{{if index $e "work_phone"}} aria-invalid="true" aria-describedby="work_phone-error"{{end}}>
+</div>
+</fieldset>
+
+<div class="actions">
+<button type="submit" class="primary">{{if .New}}Add{{else}}Save{{end}}</button>
+<a href="{{if .New}}/students{{else}}/students/{{.ID}}{{end}}">Cancel</a>
+</div>
+</form>
+</div>
+{{end}}
