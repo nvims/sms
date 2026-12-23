@@ -1,6 +1,6 @@
 # 9. The catalogue of training products: programs and subjects, as the VET Information Standard defines them
 
-- Status: Proposed
+- Status: Accepted (2026-12-23)
 - Date proposed: 2026-12-23
 - Decided by the maintainer: manual entry first, with training.gov.au
   later; qualifications, skill sets and units of competency; a new
