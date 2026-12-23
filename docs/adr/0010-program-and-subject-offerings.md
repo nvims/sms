@@ -1,6 +1,6 @@
 # 10. Program and subject offerings: one per product, created with it, linked through the program's subjects
 
-- Status: Proposed
+- Status: Accepted (2026-12-23)
 - Date proposed: 2026-12-23
 - Decided by the maintainer: one RTO per install (ADR 0011). A default
   offering is created automatically for each program and subject. Room is
