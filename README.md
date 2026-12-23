@@ -26,6 +26,7 @@ training.gov.au lookup, STARS reporting, and the RTO install.
 | -------- | --- |
 | This README | Running it locally, configuration and day-to-day development |
 | [docs/architecture.md](docs/architecture.md) | How the system is put together: modules, database, API, outbox |
+| [docs/DATABASE.md](docs/DATABASE.md) | The database: schemas, tables, constraints and migrations, with diagrams |
 | [docs/security.md](docs/security.md) | Sign-in, sessions, roles, routes and permissions, audit events |
 | [docs/operations.md](docs/operations.md) | Deploying and running it: TLS, upgrades, backups, break-glass |
 | [docs/crypto-inventory.md](docs/crypto-inventory.md) | Every use of cryptography |

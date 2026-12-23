@@ -15,6 +15,7 @@ within them.
 | [0006](0006-break-glass-administrator-passkeys.md) | Break-glass administrator with passkeys | Accepted |
 | [0007](0007-server-rendered-pages-and-shared-layout.md) | Server-rendered pages in one shared layout | Accepted |
 | [0008](0008-rate-limiting-sign-in.md) | Rate limiting the sign-in endpoints: in-process, per client, declared in the contract | Accepted |
+| [0009](0009-catalogue-of-training-products.md) | The catalogue of training products: programs and subjects, as the VET Information Standard defines them | Proposed |
 
 ## When to write one
 
