@@ -44,34 +44,36 @@ disagree, the migration is right and this page needs fixing.
 ## Schemas and who owns them
 
 ```mermaid
-flowchart LR
-    subgraph app["sms (one binary)"]
-        platformmod["internal/platform<br/>outbox writer and relay"]
-        auditmod["internal/audit"]
+flowchart TB
+    subgraph app["sms: one binary, one module per business area"]
+        direction LR
         identitymod["internal/identity"]
         cataloguemod["internal/catalogue"]
+        platformmod["internal/platform<br/>outbox writer and relay"]
+        auditmod["internal/audit"]
         studentsmod["internal/students"]
         enrolmentsmod["internal/enrolments"]
     end
 
-    subgraph db["PostgreSQL 19"]
+    subgraph db["PostgreSQL 19: one schema per module"]
+        direction LR
+        identity[("identity<br/>users, roles,<br/>sessions, passkeys")]
+        catalogue[("catalogue<br/>programs and<br/>subjects")]
         platform[("platform<br/>outbox")]
         audit[("audit<br/>events")]
-        identity[("identity<br/>users, roles, sessions, passkeys")]
-        catalogue[("catalogue<br/>programs and subjects")]
         students[("students<br/>(empty)")]
         enrolments[("enrolments<br/>(empty)")]
         public[("public<br/>schema_migrations")]
     end
 
-    platformmod --> platform
-    auditmod --> audit
     identitymod --> identity
     cataloguemod --> catalogue
+    platformmod --> platform
+    auditmod --> audit
     studentsmod -.-> students
     enrolmentsmod -.-> enrolments
-    identitymod -- "change events" --> platform
-    cataloguemod -- "change events" --> platform
+    identitymod -- "events" --> platform
+    cataloguemod -- "events" --> platform
 ```
 
 | Schema | Owner | Holds | Migration |
@@ -188,6 +190,8 @@ erDiagram
 
 ## identity: users, roles, sessions and passkeys
 
+**Signing in** (ADR 0004, ADR 0005):
+
 ```mermaid
 erDiagram
     USERS["identity.users"] {
@@ -216,6 +220,22 @@ erDiagram
         text nonce
         text pkce_verifier
         timestamptz expires_at
+    }
+
+    USERS ||--o{ ROLE_ASSIGNMENTS : "has"
+    USERS ||--o{ SESSIONS : "is signed in by"
+```
+
+`login_attempts` stands alone: nobody is known until the identity provider
+answers.
+
+**The break-glass administrator** (ADR 0006):
+
+```mermaid
+erDiagram
+    USERS["identity.users"] {
+        uuid id PK
+        text issuer "urn:nvims:sms:break-glass"
     }
     PASSKEYS["identity.passkeys"] {
         uuid id PK
@@ -250,11 +270,9 @@ erDiagram
         timestamptz expires_at
     }
 
-    USERS ||--o{ ROLE_ASSIGNMENTS : "has"
-    USERS ||--o{ SESSIONS : "signs in with"
-    USERS ||--o{ PASSKEYS : "break-glass only"
-    USERS ||--o{ PASSKEY_ENROLMENTS : "break-glass only"
-    USERS ||--o{ PASSKEY_CEREMONIES : "break-glass only"
+    USERS ||--o{ PASSKEYS : "signs in with"
+    USERS ||--o{ PASSKEY_ENROLMENTS : "enrols through"
+    USERS ||--o{ PASSKEY_CEREMONIES : "has in progress"
 ```
 
 - **Who a user is.** A user is identified by `(issuer, subject)` from the
@@ -264,8 +282,7 @@ erDiagram
 - **Roles.** Roles are rows in `role_assignments`. What each role may do
   is defined in code, in `internal/identity/roles.go` (ADR 0005).
 - **Short-lived rows.** Sessions, login attempts, enrolment links and
-  ceremonies expire. `login_attempts` has no user, because nobody is known
-  until the provider answers. Login attempts, enrolment links and
+  ceremonies expire. Login attempts, enrolment links and
   ceremonies are single use: they are deleted when used, and expired ones
   are swept away. Sessions are deleted on sign-out or when they expire.
 - **Deleting a user** cascades to their roles, sessions and passkeys. Audit
