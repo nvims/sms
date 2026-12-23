@@ -80,3 +80,27 @@ FROM catalogue.program_subjects ps
 JOIN catalogue.training_products p ON p.id = ps.program_id
 WHERE ps.subject_id = sqlc.arg(subject_id)
 ORDER BY upper(p.reference_number);
+
+-- name: InsertOffering :exec
+INSERT INTO catalogue.offerings (id, product_id) VALUES (sqlc.arg(id), sqlc.arg(product_id));
+
+-- name: GetOffering :one
+SELECT o.id, o.product_id, p.kind
+FROM catalogue.offerings o
+JOIN catalogue.training_products p ON p.id = o.product_id
+WHERE o.id = sqlc.arg(id);
+
+-- name: GetOfferingByProduct :one
+SELECT o.id, o.product_id, p.kind
+FROM catalogue.offerings o
+JOIN catalogue.training_products p ON p.id = o.product_id
+WHERE o.product_id = sqlc.arg(product_id);
+
+-- name: ListParentOfferings :many
+-- The offerings of the programs that contain a subject: its subject
+-- offering's parent program offerings.
+SELECT o.id
+FROM catalogue.program_subjects ps
+JOIN catalogue.offerings o ON o.product_id = ps.program_id
+WHERE ps.subject_id = sqlc.arg(subject_id)
+ORDER BY o.id;

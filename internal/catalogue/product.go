@@ -206,13 +206,32 @@ type Member struct {
 	Core bool
 }
 
-// Detail is a product with its subjects (for a program) or the programs
-// that include it (for a subject), and the checks on its data.
+// Detail is a product with its offering, its subjects (for a program) or
+// the programs that include it (for a subject), and the checks on its data.
 type Detail struct {
 	Product
-	Subjects []Member
-	PartOf   []Member
-	Checks   []Check
+	// OfferingID is the product's offering (ADR 0010).
+	OfferingID uuid.UUID
+	// ParentOfferingIDs are, for a subject, the offerings of the programs
+	// that contain it: its offering's parent program offerings.
+	ParentOfferingIDs []uuid.UUID
+	Subjects          []Member
+	PartOf            []Member
+	Checks            []Check
+}
+
+// Offering is a program offering or subject offering: what enrolments are
+// reported against (ADR 0010). There is one per product, created with it.
+type Offering struct {
+	// ID is the Program offering UID (DEPR0024) or Subject offering UID
+	// (DEPR0026). It never changes.
+	ID uuid.UUID
+	// ProductID is the program's or subject's ID. It never changes.
+	ProductID uuid.UUID
+	Kind      Kind
+	// ParentOfferingIDs are, for a subject offering, the offerings of the
+	// programs that contain the subject (DEOF0003). Empty for a program.
+	ParentOfferingIDs []uuid.UUID
 }
 
 // NewProduct is what is needed to add a product.
@@ -308,6 +327,7 @@ const (
 	fieldActive       = "active"
 	fieldSubject      = "subject"
 	fieldSubjectRef   = "subject_reference_number"
+	fieldOffering     = "offering_id"
 	ruleSuffixPattern = " (rule %s)."
 )
 

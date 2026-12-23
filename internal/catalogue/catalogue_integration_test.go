@@ -120,7 +120,7 @@ func TestIntegrationCreateAndGet(t *testing.T) {
 		t.Fatalf("created %+v", q)
 	}
 
-	want := `record.created ["kind", "reference_number", "name", "program_type", "level_of_education", "nominal_hours", "field_of_education", "occupation_identifier", "vocational"]`
+	want := `record.created ["kind", "reference_number", "offering_id", "name", "program_type", "level_of_education", "nominal_hours", "field_of_education", "occupation_identifier", "vocational"]`
 	if got := auditOutbox(t, pool, q.ID); !slices.Equal(got, []string{want}) {
 		t.Errorf("audit = %q", got)
 	}
@@ -279,7 +279,7 @@ func TestIntegrationUpdate(t *testing.T) {
 	}
 
 	want := []string{
-		`record.created ["kind", "reference_number", "name"]`,
+		`record.created ["kind", "reference_number", "offering_id", "name"]`,
 		`record.changed ["name", "nominal_hours", "field_of_education"]`,
 		`record.changed ["field_of_education"]`,
 	}
@@ -369,7 +369,7 @@ func TestIntegrationSubjects(t *testing.T) {
 	}
 
 	want := []string{
-		`record.created ["kind", "reference_number", "name", "nominal_hours"]`,
+		`record.created ["kind", "reference_number", "offering_id", "name", "nominal_hours"]`,
 		`record.changed subject_added ["subjects"]`,
 		`record.changed subject_added ["subjects"]`,
 		`record.changed subject_changed ["subjects"]`,
@@ -377,5 +377,91 @@ func TestIntegrationSubjects(t *testing.T) {
 	}
 	if got := auditOutbox(t, pool, dip.ID); !slices.Equal(got, want) {
 		t.Errorf("audit = %q, want %q", got, want)
+	}
+}
+
+func TestIntegrationOfferings(t *testing.T) {
+	t.Parallel()
+
+	s, pool := newService(t)
+	ctx := t.Context()
+
+	dip := mustCreate(t, s, program("BSB50120", "Diploma of Business"))
+	cert := mustCreate(t, s, program("BSB40120", "Certificate IV in Business"))
+	unit := mustCreate(t, s, subject("BSBOPS501", "Manage business resources"))
+
+	// Every product gets its default offering when it is created.
+	dipOff, err := s.OfferingForProduct(ctx, dip.ID)
+	if err != nil || dipOff.ID.Version() != 7 || dipOff.ProductID != dip.ID || dipOff.Kind != catalogue.KindProgram ||
+		len(dipOff.ParentOfferingIDs) != 0 {
+		t.Fatalf("program offering = %+v, %v", dipOff, err)
+	}
+
+	certOff, err := s.OfferingForProduct(ctx, cert.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// A subject offering's parents follow the programs that contain it.
+	parents := func() []uuid.UUID {
+		t.Helper()
+
+		o, err := s.OfferingForProduct(ctx, unit.ID)
+		if err != nil || o.Kind != catalogue.KindSubject {
+			t.Fatalf("subject offering = %+v, %v", o, err)
+		}
+
+		byID, err := s.Offering(ctx, o.ID)
+		if err != nil || byID.ProductID != unit.ID || !slices.Equal(byID.ParentOfferingIDs, o.ParentOfferingIDs) {
+			t.Fatalf("Offering(%s) = %+v, %v", o.ID, byID, err)
+		}
+
+		return o.ParentOfferingIDs
+	}
+
+	if got := parents(); len(got) != 0 {
+		t.Errorf("parents before joining a program = %v", got)
+	}
+
+	for _, p := range []uuid.UUID{dip.ID, cert.ID} {
+		if err := s.SetSubject(ctx, p, unit.ID, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	want := []uuid.UUID{dipOff.ID, certOff.ID}
+	slices.SortFunc(want, func(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) })
+
+	if got := parents(); !slices.Equal(got, want) {
+		t.Errorf("parents = %v, want %v", got, want)
+	}
+
+	if err := s.RemoveSubject(ctx, cert.ID, unit.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := parents(); !slices.Equal(got, []uuid.UUID{dipOff.ID}) {
+		t.Errorf("parents after removal = %v, want [%s]", got, dipOff.ID)
+	}
+
+	// Get carries the same IDs.
+	d, err := s.Get(ctx, unit.ID)
+	if err != nil || d.OfferingID == uuid.Nil || !slices.Equal(d.ParentOfferingIDs, []uuid.UUID{dipOff.ID}) {
+		t.Errorf("Get = offering %s, parents %v, %v", d.OfferingID, d.ParentOfferingIDs, err)
+	}
+
+	for name, err := range map[string]error{
+		"unknown offering": func() error { _, err := s.Offering(ctx, uuid.Must(uuid.NewV7())); return err }(),
+		"unknown product":  func() error { _, err := s.OfferingForProduct(ctx, uuid.Must(uuid.NewV7())); return err }(),
+	} {
+		if !errors.Is(err, catalogue.ErrNotFound) {
+			t.Errorf("%s: error = %v, want ErrNotFound", name, err)
+		}
+	}
+
+	// The database allows one offering per product (BRDG00030, BRDG00031).
+	if _, err := pool.Exec(ctx, `INSERT INTO catalogue.offerings (id, product_id) VALUES ($1, $2)`,
+		uuid.Must(uuid.NewV7()), dip.ID); err == nil {
+		t.Error("a second offering for the same product was accepted")
 	}
 }

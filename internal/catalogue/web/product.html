@@ -15,6 +15,15 @@
 <dt>Vocational</dt><dd>{{with $p.VocationalLabel}}{{.}}{{else}}<span class="muted">Not recorded</span>{{end}}</dd>
 <dt>Offered</dt><dd>{{if $p.Active}}Yes{{else}}No longer offered{{end}}</dd>
 </dl>
+
+<details class="ids">
+<summary>For STARS</summary>
+<p class="muted">The identifiers STARS knows this {{if eq $p.Kind "program"}}program{{else}}subject{{end}} by. They never change.</p>
+<dl class="facts">
+<dt>{{$p.Kind.Label}} UID</dt><dd><code>{{$p.ID}}</code></dd>
+<dt>Offering UID</dt><dd><code>{{.OfferingID}}</code></dd>
+</dl>
+</details>
 {{- if .CanManage}}
 <p><a class="button" href="/catalogue/{{$p.ID}}/edit">Change details</a></p>
 {{- end}}

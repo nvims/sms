@@ -863,9 +863,17 @@ components:
     CatalogueProductDetail:
       type: object
       additionalProperties: false
-      required: [product, subjects, part_of, checks]
+      required: [product, offering_id, parent_offering_ids, subjects, part_of, checks]
       properties:
         product: { $ref: "#/components/schemas/CatalogueProduct" }
+        offering_id:
+          description: The Program offering UID (DEPR0024) or Subject offering UID (DEPR0026) that enrolments are reported against (ADR 0010). Never changes.
+          type: string
+          format: uuid
+        parent_offering_ids:
+          description: For a subject, the offerings of the programs that contain it, its offering's parent program offerings (DEOF0003). Empty for a program.
+          type: array
+          items: { type: string, format: uuid }
         subjects:
           description: For a program, its subjects. Empty for a subject.
           type: array

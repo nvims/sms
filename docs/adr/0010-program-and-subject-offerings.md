@@ -2,6 +2,12 @@
 
 - Status: Proposed
 - Date proposed: 2026-12-23
+- Decided by the maintainer: one RTO per install (ADR 0011). A default
+  offering is created automatically for each program and subject. Room is
+  left for more than one per product later, such as intakes, as children
+  of the one offering STARS sees (option A below). An offering is sent to
+  STARS only in the same batch as the first enrolment that refers to it.
+  The rest is proposed here.
 
 ## Context
 
@@ -42,25 +48,29 @@ Delivery locations, dates, funding and outcomes belong to enrolments.
   subject or parent program offering without one (BRTS05050–05070,
   BRTS06070–06100).
 
-**How the SMS is installed.** CLAUDE.md says the SMS is self-hosted by
-RTOs. Each install serves one RTO, connects that RTO's identity provider,
-and reports as that RTO. No decision record covers hosting several RTOs in
-one install.
+**Offerings do not vary by intake, location or funding.** Every element
+that does is in the enrolment groupings, not the offering groupings:
+- delivery location UID, training venue and learning delivery: subject
+  enrolment;
+- financial category and type, payment contribution type: program and
+  subject enrolments;
+- scheduled start date: subject enrolment; scheduled completion date:
+  program and subject enrolments.
+
+The standard's glossary defines an offering only as training "made
+available by an RTO for student enrolment". With BRDG00030 and BRDG00031,
+a second offering of the same program or subject would be rejected by
+STARS.
+
+**How the SMS is installed.** ADR 0011: each install serves one RTO.
 
 ## Decision
 
-### One RTO per install
+### One offering per product, as STARS sees it
 
-- **One RTO per install.** An install serves exactly one RTO. Every
-  offering belongs to it, so "per program and training organisation"
-  becomes "per program", and "per subject and training organisation"
-  becomes "per subject".
-- **The RTO's own details** (training organisation identifier, name and
-  address) come with the STARS connector, as settings or a small table, in
-  their own change. Offerings do not need them.
-- **Hosting several RTOs in one install** would need its own decision
-  record. It would add the training organisation to offerings and to much
-  else.
+- **Because each install serves one RTO** (ADR 0011), "per program and
+  training organisation" becomes "per program", and the same for
+  subjects.
 
 ### What is stored
 
@@ -73,6 +83,15 @@ one install.
 | `product_id` | Program UID (DEPR0023) or Subject UID (DEPR0027) | References `catalogue.training_products`. **Unique** (BRDG00030, BRDG00031). Never changes |
 | `created_at` | — | |
 
+- **The default offering.** The one offering per product is what STARS
+  sees.
+- **More per product later, as children of the offering (option A).** If
+  intakes, classes or cohorts are needed (a "March 2027 intake of
+  BSB50120"), they become a child table of `catalogue.offerings`: one
+  offering to many intakes. Enrolments in any intake are reported to STARS
+  under the one offering UID, and STARS never sees intakes. The unique
+  `product_id` stays.
+
 - **Created with the product.** Creating a program or subject creates its
   offering in the same transaction. Products never get deleted, so neither
   do offerings, and the link never changes. That one rule already satisfies
@@ -81,8 +100,7 @@ one install.
   PostgreSQL's `uuidv7()`.
 - **Why a separate table** and not an `offering_id` column on
   `training_products`: the offering is a separate STARS record with its own
-  UID. A table also leaves room for a future change, such as one offering
-  per period, or several RTOs, without renaming product columns.
+  UID, and intakes will hang off it.
 - **Parent program offerings come from the program's subjects.**
   `catalogue.program_subjects` already records which subjects make up which
   programs. Because offerings are one to one with products, a subject
@@ -95,6 +113,18 @@ one install.
   - A subject in no program has an offering with no parents. That is a
     subject-only enrolment, such as a single unit leading to a statement of
     attainment.
+
+### Sending offerings to STARS
+
+- **Only with the first enrolment that refers to it.** An offering is sent
+  in the same transaction batch as the first enrolment that refers to it,
+  together with the program or subject, if that has not been sent yet
+  (BRTS03360, BRTS04230, BRTS05080). Later enrolments refer to it as
+  previously submitted (BRDG00349, BRDG00350).
+- **Unused offerings are never sent.** STARS would reject an offering
+  that no enrolment refers to.
+- **The connector keeps track** of what it has sent. That state belongs to
+  the connector and its own decision record, not to the catalogue.
 
 ### Locking what has been reported
 
@@ -118,7 +148,8 @@ refer to an offering:
 ### Interface, pages and JSON
 
 - **The module's public interface.**
-  - `Product` gains `OfferingID`.
+  - `Detail` (what `Get` returns) gains `OfferingID` and, for a subject,
+    `ParentOfferingIDs`.
   - `Service.Offering(ctx, offeringID)` returns the offering's product and
     parent program offering IDs.
   - `Service.OfferingForProduct(ctx, productID)` does the reverse.
@@ -128,9 +159,8 @@ refer to an offering:
   heading together with the product UID. Staff need these to match records
   in STARS. There is no separate offering page or form, because there is
   nothing to edit.
-- **JSON.** The product gains `offering_id`. The detail lists the
-  subject's parent program offerings as `parent_offering_ids`. No new
-  routes are needed.
+- **JSON.** The detail gains `offering_id`, and, for a subject, its parent
+  program offerings as `parent_offering_ids`. No new routes are needed.
 - **Audit.** Creating an offering is part of creating its product: the
   existing `record.created` event gains `offering_id` in its fields. Nothing
   else about offerings changes, so nothing else is audited.
@@ -145,16 +175,14 @@ refer to an offering:
 - **A table of parent program offerings, separate from `program_subjects`.**
   It would describe the same links twice, and the two could drift apart.
   With one offering per product, they are the same thing.
-- **Offerings with dates, locations or intakes** (a "March intake of
-  BSB50120"). The standard allows only one offering per program per RTO, so
-  intakes cannot be separate offerings. Intakes, classes and timetables
-  belong to enrolments or a future scheduling module.
+- **B: several offerings per product, one marked as the one STARS sees.**
+  Two meanings of "offering" in one table, and easy to report the wrong
+  one.
+- **C: several offerings per product, each sent to STARS.** STARS rejects
+  the second offering of any program or subject (BRDG00030, BRDG00031).
 - **Offering UID as a column on `training_products`.** It is simpler today,
   but it ties the product row to one way of offering it. See "Why a separate
   table" above.
-- **Several RTOs in one install now.** Nothing asks for it yet, and it
-  would affect sign-in, roles, every table and reporting. It is left to a
-  future decision record.
 
 ## Consequences
 
@@ -166,5 +194,5 @@ refer to an offering:
   BRTS04230 and BRTS05080 require.
 - **Removing a subject from a program** will be blocked once enrolments
   use it. Staff will need to fix the enrolments first.
-- **One RTO per install** becomes an explicit assumption. Changing it later
-  needs its own decision record and a migration.
+- **Intakes can be added later** as children of the offering, without
+  changing what STARS sees.

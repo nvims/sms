@@ -313,3 +313,9 @@ ul.choices .button { min-width: 8rem; margin-right: 0.5rem; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+details.ids { margin: 0 0 1rem; }
+
+details.ids summary { cursor: pointer; }
+
+details.ids code { overflow-wrap: anywhere; }
