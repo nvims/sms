@@ -1,6 +1,6 @@
 # 12. Student records: identity and contact details first, separate read and edit roles, every view audited
 
-- Status: Proposed
+- Status: Accepted (2026-12-23)
 - Date proposed: 2026-12-23
 - Decided by the maintainer:
   - The first slice holds identity and contact details. Addresses come
