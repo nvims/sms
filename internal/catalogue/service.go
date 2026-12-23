@@ -154,6 +154,13 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (Detail, error) {
 	d := Detail{Product: product(row)}
 	d.Checks = Checks(d.Product)
 
+	off, err := s.offering(ctx, s.q.GetOfferingByProduct, id)
+	if err != nil {
+		return Detail{}, err
+	}
+
+	d.OfferingID, d.ParentOfferingIDs = off.ID, off.ParentOfferingIDs
+
 	if d.Kind == KindProgram {
 		rows, err := s.q.ListProgramSubjects(ctx, id)
 		if err != nil {
@@ -221,6 +228,13 @@ func (s *Service) Create(ctx context.Context, n NewProduct) (Product, error) {
 		}
 
 		created = product(row)
+
+		// The default offering is created with the product (ADR 0010).
+		if err := q.InsertOffering(ctx, cataloguedb.InsertOfferingParams{
+			ID: uuid.Must(uuid.NewV7()), ProductID: created.ID,
+		}); err != nil {
+			return fmt.Errorf("create offering: %w", err)
+		}
 
 		return s.audit(ctx, tx, audit.Event{Type: audit.RecordCreated, RecordID: created.ID, Fields: changedFields(Details{}, created.Details, true)})
 	})
@@ -367,13 +381,51 @@ func (s *Service) RemoveSubject(ctx context.Context, programID, subjectID uuid.U
 	})
 }
 
+// Offering returns an offering, with its parent program offerings if it is
+// a subject offering. Enrolments and the STARS connector use it.
+func (s *Service) Offering(ctx context.Context, id uuid.UUID) (Offering, error) {
+	return s.offering(ctx, func(ctx context.Context, id uuid.UUID) (cataloguedb.GetOfferingByProductRow, error) {
+		r, err := s.q.GetOffering(ctx, id)
+
+		return cataloguedb.GetOfferingByProductRow(r), err
+	}, id)
+}
+
+// OfferingForProduct returns the offering of a program or subject.
+func (s *Service) OfferingForProduct(ctx context.Context, productID uuid.UUID) (Offering, error) {
+	return s.offering(ctx, s.q.GetOfferingByProduct, productID)
+}
+
+func (s *Service) offering(
+	ctx context.Context, get func(context.Context, uuid.UUID) (cataloguedb.GetOfferingByProductRow, error), id uuid.UUID,
+) (Offering, error) {
+	row, err := get(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Offering{}, ErrNotFound
+	}
+
+	if err != nil {
+		return Offering{}, fmt.Errorf("get offering: %w", err)
+	}
+
+	o := Offering{ID: row.ID, ProductID: row.ProductID, Kind: Kind(row.Kind)}
+
+	if o.Kind == KindSubject {
+		if o.ParentOfferingIDs, err = s.q.ListParentOfferings(ctx, o.ProductID); err != nil {
+			return Offering{}, fmt.Errorf("list parent offerings: %w", err)
+		}
+	}
+
+	return o, nil
+}
+
 // changedFields names the fields that differ between a and b. For a new
 // product (created), it names the fields that were recorded.
 func changedFields(a, b Details, created bool) []string {
 	var out []string
 
 	if created {
-		out = append(out, fieldKind, fieldReference)
+		out = append(out, fieldKind, fieldReference, fieldOffering)
 	}
 
 	diff := func(field string, changed bool) {

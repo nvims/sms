@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/google/uuid"
+
 	"github.com/nvims/sms/api"
 )
 
@@ -75,11 +77,18 @@ func (s *Service) GetCatalogueProduct(ctx context.Context, req api.GetCatalogueP
 		checks[i] = api.CatalogueCheck{Rule: c.Rule, Severity: api.CatalogueCheckSeverity(c.Severity), Field: c.Field, Message: c.Message}
 	}
 
+	parents := d.ParentOfferingIDs
+	if parents == nil {
+		parents = []uuid.UUID{}
+	}
+
 	return api.GetCatalogueProduct200JSONResponse{
-		Product:  productJSON(d.Product),
-		Subjects: membersJSON(d.Subjects),
-		PartOf:   membersJSON(d.PartOf),
-		Checks:   checks,
+		Product:           productJSON(d.Product),
+		OfferingId:        d.OfferingID,
+		ParentOfferingIds: parents,
+		Subjects:          membersJSON(d.Subjects),
+		PartOf:            membersJSON(d.PartOf),
+		Checks:            checks,
 	}, nil
 }
 

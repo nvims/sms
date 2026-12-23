@@ -214,7 +214,8 @@ func TestIntegrationCatalogue(t *testing.T) {
 	resp, body = e.page(progPath, session)
 	if resp.StatusCode != http.StatusOK || !strings.Contains(body, "BSB50120 Diploma of Business") ||
 		!strings.Contains(body, "BSBOPS501") || !strings.Contains(body, "<td>Elective</td>") ||
-		!strings.Contains(body, "Nationally accredited qualification") || !strings.Contains(body, "BRDG00084") {
+		!strings.Contains(body, "Nationally accredited qualification") || !strings.Contains(body, "BRDG00084") ||
+		!strings.Contains(body, "<dt>Offering UID</dt>") {
 		t.Fatalf("GET %s = %d:\n%s", progPath, resp.StatusCode, body)
 	}
 
@@ -267,9 +268,12 @@ func TestIntegrationCatalogue(t *testing.T) {
 			Rule     string `json:"rule"`
 			Severity string `json:"severity"`
 		} `json:"checks"`
+		OfferingID        string   `json:"offering_id"`
+		ParentOfferingIDs []string `json:"parent_offering_ids"`
 	}
 	if status := e.getJSON(apiPath, session, &detail); status != http.StatusOK || detail.Product.Details.Active ||
-		detail.Product.Details.ProgramType != nil || len(detail.Subjects) != 1 || detail.Subjects[0].Core || len(detail.Checks) != 5 {
+		detail.Product.Details.ProgramType != nil || len(detail.Subjects) != 1 || detail.Subjects[0].Core || len(detail.Checks) != 5 ||
+		uuid.Validate(detail.OfferingID) != nil || detail.ParentOfferingIDs == nil || len(detail.ParentOfferingIDs) != 0 {
 		t.Errorf("JSON detail = %d %+v", status, detail)
 	}
 

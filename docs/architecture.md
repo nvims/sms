@@ -41,7 +41,7 @@ justifies it. The one planned exception is the STARS connector
 | `internal/identity` | Users, role assignments, sessions, sign-in (OIDC), the break-glass administrator and its passkeys | Built |
 | `internal/audit` | The append-only audit trail of security events | Built |
 | `internal/students` | Student records | Placeholder |
-| `internal/catalogue` | Programs and subjects the RTO offers, as the VET Information Standard defines them, with its business rules, and which subjects make up each program (ADR 0009) | Built |
+| `internal/catalogue` | Programs and subjects the RTO offers, as the VET Information Standard defines them, with its business rules, which subjects make up each program, and their offerings (ADR 0009, ADR 0010) | Built |
 | `internal/enrolments` | Enrolments of students in programs and subjects | Placeholder |
 | `internal/platform` | Shared infrastructure, with no business rules: config, logging, database, HTTP server, page layout, migrations, outbox, test helpers | Built |
 
@@ -70,6 +70,7 @@ business modules.
 | `00003_identity_users_sessions.sql` | Users, role assignments, sessions and OIDC login attempts |
 | `00004_identity_break_glass_passkeys.sql` | Passkeys, enrolment links and passkey ceremonies |
 | `00005_catalogue_training_products.sql` | Programs and subjects, and the subjects of each program |
+| `00006_catalogue_offerings.sql` | One offering per program and subject (ADR 0010) |
 
 [DATABASE.md](DATABASE.md) describes every schema and table, with diagrams.
 

@@ -58,7 +58,7 @@ flowchart TB
     subgraph db["PostgreSQL 19: one schema per module"]
         direction LR
         identity[("identity<br/>users, roles,<br/>sessions, passkeys")]
-        catalogue[("catalogue<br/>programs and<br/>subjects")]
+        catalogue[("catalogue<br/>programs, subjects,<br/>offerings")]
         platform[("platform<br/>outbox")]
         audit[("audit<br/>events")]
         students[("students<br/>(empty)")]
@@ -81,7 +81,7 @@ flowchart TB
 | `platform` | `internal/platform` | The transactional outbox | 00002 |
 | `audit` | `internal/audit` | The append-only audit trail | 00002 |
 | `identity` | `internal/identity` | Users, role assignments, sessions, OIDC logins in progress, break-glass passkeys | 00003, 00004 |
-| `catalogue` | `internal/catalogue` | Programs and subjects, and which subjects make up each program | 00005 |
+| `catalogue` | `internal/catalogue` | Programs and subjects, which subjects make up each program, and their offerings | 00005, 00006 |
 | `students` | `internal/students` | Nothing yet | 00001 |
 | `enrolments` | `internal/enrolments` | Nothing yet | 00001 |
 | `public` | goose | `schema_migrations`: the migrations that have been applied | — |
@@ -318,9 +318,15 @@ erDiagram
         boolean core "false for an elective"
         timestamptz added_at
     }
+    OFFERINGS["catalogue.offerings"] {
+        uuid id PK "Program offering UID DEPR0024 or Subject offering UID DEPR0026"
+        uuid product_id FK, UK "one per product"
+        timestamptz created_at
+    }
 
     TRAINING_PRODUCTS ||--o{ PROGRAM_SUBJECTS : "program is made up of"
     TRAINING_PRODUCTS ||--o{ PROGRAM_SUBJECTS : "subject is part of"
+    TRAINING_PRODUCTS ||--|| OFFERINGS : "is offered as"
 ```
 
 **What the database enforces on `training_products`:**
@@ -345,6 +351,19 @@ erDiagram
   program row. The database prevents a product from containing itself.
   `program_subjects` is for the RTO's own use: STARS links subjects to
   programs through offerings, which are not built yet.
+- **Offerings** (ADR 0010). Each product has exactly one offering, created
+  in the same transaction. That is what STARS calls a program offering or
+  subject offering, and what enrolments will be reported against.
+  - `product_id` is unique, because the standard allows one offering per
+    program or subject per RTO (BRDG00030, BRDG00031), and an install
+    serves one RTO (ADR 0011).
+  - A subject offering's parent program offerings are not stored. They are
+    the offerings of the programs that contain the subject, found through
+    `program_subjects`.
+  - Intakes, if added later, will be a child table of `offerings`, and
+    STARS will still see one offering.
+  - Migration 00006 gave every product that already existed an offering,
+    with `uuidv7()`.
 - **Never deleted.** Products are deactivated (`active = false`), because
   enrolments and STARS reports will refer to them. The foreign keys on
   `program_subjects` have no `ON DELETE` action, so a product that belongs
@@ -365,20 +384,19 @@ erDiagram
     ENROLMENTS["enrolments.* (planned)"] {
         uuid id PK
         uuid student_id "students record, no FK"
-        uuid training_product_id "catalogue record, no FK"
+        uuid offering_id "catalogue offering, no FK"
     }
-    TRAINING_PRODUCTS["catalogue.training_products"] {
+    OFFERINGS["catalogue.offerings"] {
         uuid id PK
     }
 
     ENROLMENTS }o..|| STUDENTS : "by UUID"
-    ENROLMENTS }o..|| TRAINING_PRODUCTS : "by UUID, through catalogue.Service"
+    ENROLMENTS }o..|| OFFERINGS : "by UUID, through catalogue.Service"
 ```
 
-Enrolments will refer to students and products by UUID, looked up through
-those modules' Go interfaces, never by joining their tables. Program and
-subject offerings, which STARS needs, will come first in the catalogue, with
-their own decision record.
+Enrolments will refer to students and offerings by UUID, looked up through
+those modules' Go interfaces, never by joining their tables. As the
+standard requires, an enrolment names an offering, not a product.
 
 ## Migrations
 
@@ -394,6 +412,7 @@ lock stops two runs at once.
 | `00003_identity_users_sessions.sql` | Users, role assignments, sessions and OIDC login attempts |
 | `00004_identity_break_glass_passkeys.sql` | Passkeys, enrolment links and passkey ceremonies |
 | `00005_catalogue_training_products.sql` | Programs and subjects, and the subjects of each program |
+| `00006_catalogue_offerings.sql` | One offering per program and subject, backfilled for existing products |
 
 **Adding a migration:**
 

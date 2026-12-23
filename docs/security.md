@@ -193,7 +193,7 @@ details, cannot get in.
 | `permission.changed` | A role is granted or revoked | `role_granted`, `role_revoked` |
 | `record.created` | A passkey or an enrolment link is created, or a link or registration is refused | `break_glass_enrolment`, and for failures: `enrolment_link_invalid`, `passkey_ceremony_invalid`, `passkey_registration_failed` |
 | `record.deleted` | `breakglass reset` removes a passkey | `break_glass_reset` |
-| `record.created` (catalogue) | A program or subject is added | — (fields: `kind`, `reference_number` and those recorded) |
+| `record.created` (catalogue) | A program or subject is added | — (fields: `kind`, `reference_number`, `offering_id` and those recorded) |
 | `record.changed` | A program's or subject's details change, or a subject of a program is added, changed or removed | `subject_added`, `subject_changed`, `subject_removed` (fields name what changed, never the values) |
 | `record.viewed` | A training product's page or JSON detail is shown | — (operation names the route) |
 | `stars.submitted` | Reserved for STARS submissions | — |

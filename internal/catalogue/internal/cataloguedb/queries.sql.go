@@ -30,6 +30,46 @@ func (q *Queries) DeleteProgramSubject(ctx context.Context, arg DeleteProgramSub
 	return result.RowsAffected(), nil
 }
 
+const getOffering = `-- name: GetOffering :one
+SELECT o.id, o.product_id, p.kind
+FROM catalogue.offerings o
+JOIN catalogue.training_products p ON p.id = o.product_id
+WHERE o.id = $1
+`
+
+type GetOfferingRow struct {
+	ID        uuid.UUID
+	ProductID uuid.UUID
+	Kind      string
+}
+
+func (q *Queries) GetOffering(ctx context.Context, id uuid.UUID) (GetOfferingRow, error) {
+	row := q.db.QueryRow(ctx, getOffering, id)
+	var i GetOfferingRow
+	err := row.Scan(&i.ID, &i.ProductID, &i.Kind)
+	return i, err
+}
+
+const getOfferingByProduct = `-- name: GetOfferingByProduct :one
+SELECT o.id, o.product_id, p.kind
+FROM catalogue.offerings o
+JOIN catalogue.training_products p ON p.id = o.product_id
+WHERE o.product_id = $1
+`
+
+type GetOfferingByProductRow struct {
+	ID        uuid.UUID
+	ProductID uuid.UUID
+	Kind      string
+}
+
+func (q *Queries) GetOfferingByProduct(ctx context.Context, productID uuid.UUID) (GetOfferingByProductRow, error) {
+	row := q.db.QueryRow(ctx, getOfferingByProduct, productID)
+	var i GetOfferingByProductRow
+	err := row.Scan(&i.ID, &i.ProductID, &i.Kind)
+	return i, err
+}
+
 const getProduct = `-- name: GetProduct :one
 SELECT id, kind, reference_number, name, program_type, level_of_education, nominal_hours, field_of_education, occupation_identifier, vocational, active, created_at, updated_at FROM catalogue.training_products WHERE id = $1
 `
@@ -106,6 +146,20 @@ func (q *Queries) GetProductForUpdate(ctx context.Context, id uuid.UUID) (Catalo
 	return i, err
 }
 
+const insertOffering = `-- name: InsertOffering :exec
+INSERT INTO catalogue.offerings (id, product_id) VALUES ($1, $2)
+`
+
+type InsertOfferingParams struct {
+	ID        uuid.UUID
+	ProductID uuid.UUID
+}
+
+func (q *Queries) InsertOffering(ctx context.Context, arg InsertOfferingParams) error {
+	_, err := q.db.Exec(ctx, insertOffering, arg.ID, arg.ProductID)
+	return err
+}
+
 const insertProduct = `-- name: InsertProduct :one
 
 INSERT INTO catalogue.training_products (
@@ -163,6 +217,36 @@ func (q *Queries) InsertProduct(ctx context.Context, arg InsertProductParams) (C
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const listParentOfferings = `-- name: ListParentOfferings :many
+SELECT o.id
+FROM catalogue.program_subjects ps
+JOIN catalogue.offerings o ON o.product_id = ps.program_id
+WHERE ps.subject_id = $1
+ORDER BY o.id
+`
+
+// The offerings of the programs that contain a subject: its subject
+// offering's parent program offerings.
+func (q *Queries) ListParentOfferings(ctx context.Context, subjectID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listParentOfferings, subjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listProducts = `-- name: ListProducts :many
