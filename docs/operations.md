@@ -89,6 +89,8 @@ development, but restoring the backup is the way back.
 
 ## Backups
 
+[DATABASE.md](DATABASE.md) describes what each schema holds.
+
 The database holds everything: records, users, roles, sessions, passkeys and
 the audit trail. Back it up with PostgreSQL's own tools, for example
 `pg_dump --format=custom`, on a schedule your RTO's retention obligations

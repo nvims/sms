@@ -69,6 +69,9 @@ business modules.
 | `00002_outbox_and_audit_events.sql` | `platform.outbox` and the append-only `audit.events` |
 | `00003_identity_users_sessions.sql` | Users, role assignments, sessions and OIDC login attempts |
 | `00004_identity_break_glass_passkeys.sql` | Passkeys, enrolment links and passkey ceremonies |
+| `00005_catalogue_training_products.sql` | Programs and subjects, and the subjects of each program |
+
+[DATABASE.md](DATABASE.md) describes every schema and table, with diagrams.
 
 ## The HTTP API
 

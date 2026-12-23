@@ -59,6 +59,8 @@ writing it.
 Use Australian English ("enrol", "authorise", "organisation"), but keep
 external names as they are spelled (OpenID Connect "authorization code").
 Update the relevant document in `docs/` along with the change it describes.
+A new migration also updates [docs/DATABASE.md](docs/DATABASE.md), including
+its diagrams.
 
 ## Reporting security problems
 
