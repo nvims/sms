@@ -6,6 +6,7 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -14,18 +15,22 @@ import (
 	"github.com/google/uuid"
 )
 
-// Kind is the kind of a training product.
+// The catalogue follows the VET Information Standard 1.0.0 (ADR 0009).
+// Element IDs (DEPR....) and business rule IDs (BRD.....) below refer to it.
+
+// Kind says whether a training product is a program or a subject.
 type Kind string
 
-// The kinds of training product in the catalogue.
+// The kinds of training product.
 const (
-	KindQualification Kind = "qualification"
-	KindUnit          Kind = "unit"
-	KindSkillSet      Kind = "skill_set"
+	// KindProgram is a qualification, course or skill set.
+	KindProgram Kind = "program"
+	// KindSubject is a unit of competency, accredited unit or module.
+	KindSubject Kind = "subject"
 )
 
 // Kinds lists every kind, in display order.
-func Kinds() []Kind { return []Kind{KindQualification, KindUnit, KindSkillSet} }
+func Kinds() []Kind { return []Kind{KindProgram, KindSubject} }
 
 // Valid reports whether k is a known kind.
 func (k Kind) Valid() bool { return slices.Contains(Kinds(), k) }
@@ -33,72 +38,195 @@ func (k Kind) Valid() bool { return slices.Contains(Kinds(), k) }
 // Label is k for display.
 func (k Kind) Label() string {
 	switch k {
-	case KindQualification:
-		return "Qualification"
-	case KindUnit:
-		return "Unit of competency"
-	case KindSkillSet:
-		return "Skill set"
+	case KindProgram:
+		return "Program"
+	case KindSubject:
+		return "Subject"
 	default:
 		return string(k)
 	}
 }
 
-// HasUnits reports whether products of kind k are made up of units.
-func (k Kind) HasUnits() bool { return k == KindQualification || k == KindSkillSet }
+// Hint explains k to the person entering data.
+func (k Kind) Hint() string {
+	switch k {
+	case KindProgram:
+		return "A qualification, course or skill set."
+	case KindSubject:
+		return "A unit of competency, accredited unit or module."
+	default:
+		return ""
+	}
+}
 
-// Product is one training product.
-type Product struct {
-	// ID is created with the product and never changes (STARS relies on it).
-	ID uuid.UUID
-	// Code is the national code, such as a qualification or unit code. It
-	// never changes.
-	Code  string
-	Title string
-	// Kind never changes.
-	Kind Kind
+// Option is one value of a code set, with its label from the standard.
+type Option struct {
+	Value string
+	Label string
+}
+
+// ProgramTypes is the Program type code set (DEPR0015).
+var ProgramTypes = []Option{
+	{"nat_accredited_qual", "Nationally accredited qualification"},
+	{"nat_rec_skill_set", "Nationally recognised skill set"},
+	{"nat_course_self_man_acc", "Nationally recognised course - self-managed accreditation"},
+	{"higher_qual_self_acc", "Higher-level qualification - self-accrediting authority"},
+	{"jurisdictional_rec_prog", "Jurisdictionally recognised program"},
+	{"other_program", "Other program"},
+}
+
+// Program types named in rules.
+const (
+	ProgramTypeHigherQual = "higher_qual_self_acc"
+	ProgramTypeOther      = "other_program"
+)
+
+// LevelsOfEducation is the Program level of education code set (DEPR0003),
+// from ASCED.
+var LevelsOfEducation = []Option{
+	{"cert_i", "Certificate I"},
+	{"cert_ii", "Certificate II"},
+	{"cert_iii", "Certificate III"},
+	{"cert_iv", "Certificate IV"},
+	{"dip", "Diploma"},
+	{"adv_dip", "Advanced diploma"},
+	{"assoc_deg", "Associate degree"},
+	{"vocational_degree", "Vocational degree"},
+	{"bach_deg_pass", "Bachelor degree (pass)"},
+	{"bach_deg_honours", "Bachelor degree (honours)"},
+	{"grad_cert", "Graduate certificate"},
+	{"grad_dip", "Graduate diploma"},
+	{"yr_10", "Year 10"},
+	{"yr_11", "Year 11"},
+	{"yr_12", "Year 12"},
+	{"stmt_of_attainment", "Statement of attainment not identifiable by level"},
+	{"bridging_enabling", "Bridging and enabling courses not identifiable by level"},
+	{"other_non_award", "Other non-award courses"},
+	{"edu_nec", "Education not elsewhere classified"},
+}
+
+// Levels allowed with an "other program" (BRDG00086), with a higher-level
+// qualification (BRDG00087), and that must be vocational (BRDG00088).
+var (
+	levelsForOtherProgram = []string{"yr_12", "yr_11", "yr_10", "other_non_award", "stmt_of_attainment", "bridging_enabling", "edu_nec"}
+	levelsForHigherQual   = []string{"dip", "assoc_deg", "adv_dip", "vocational_degree", "bach_deg_pass", "bach_deg_honours", "grad_cert", "grad_dip"}
+	vocationalLevels      = []string{
+		"adv_dip", "assoc_deg", "bach_deg_honours", "bach_deg_pass", "cert_i", "cert_ii", "cert_iii", "cert_iv",
+		"dip", "grad_cert", "grad_dip", "vocational_degree", "yr_10", "yr_11", "yr_12",
+	}
+)
+
+// OccupationNonVET is the Occupation identifier of a program with no
+// occupational outcome.
+const OccupationNonVET = "NONVET"
+
+func label(opts []Option, value string) string {
+	for _, o := range opts {
+		if o.Value == value {
+			return o.Label
+		}
+	}
+
+	return value
+}
+
+func known(opts []Option, value string) bool {
+	return slices.ContainsFunc(opts, func(o Option) bool { return o.Value == value })
+}
+
+// Details are the fields of a product that staff maintain. Empty strings
+// and nil pointers mean "not recorded".
+type Details struct {
+	// Name is the Program or subject name (DEPR0009).
+	Name string
+	// ProgramType (DEPR0015), LevelOfEducation (DEPR0003) and
+	// OccupationIdentifier (DEPR0001) apply to programs only.
+	ProgramType          string
+	LevelOfEducation     string
+	OccupationIdentifier string
+	// NominalHours (DEPR0005) is mandatory for a program.
+	NominalHours *int
+	// FieldOfEducation is the Program (DEPR0004, 4 digits) or Subject
+	// (DEPR0002, 6 digits) field of education code.
+	FieldOfEducation string
+	// Vocational is the Vocational education indicator (DEPR0022).
+	Vocational *bool
 	// Active is false once the RTO no longer offers the product. Products
 	// are never deleted.
-	Active    bool
+	Active bool
+}
+
+// Product is one program or subject.
+type Product struct {
+	// ID is the Program UID (DEPR0023) or Subject UID (DEPR0027): created
+	// with the product and never changed.
+	ID   uuid.UUID
+	Kind Kind
+	// ReferenceNumber is the Program or subject reference number
+	// (DEPR0011), as entered. It never changes.
+	ReferenceNumber string
+	Details
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
 
-// Member is a unit within a qualification or skill set, or, seen from the
-// unit, a product that includes it.
+// ProgramTypeLabel is the program type for display.
+func (p Product) ProgramTypeLabel() string { return label(ProgramTypes, p.ProgramType) }
+
+// LevelOfEducationLabel is the level of education for display.
+func (p Product) LevelOfEducationLabel() string { return label(LevelsOfEducation, p.LevelOfEducation) }
+
+// VocationalLabel is the vocational education indicator for display: Yes,
+// No, or empty when not recorded.
+func (p Product) VocationalLabel() string {
+	switch {
+	case p.Vocational == nil:
+		return ""
+	case *p.Vocational:
+		return "Yes"
+	default:
+		return "No"
+	}
+}
+
+// HoursText is the nominal hours for display, or empty when not recorded.
+func (p Product) HoursText() string {
+	if p.NominalHours == nil {
+		return ""
+	}
+
+	return strconv.Itoa(*p.NominalHours)
+}
+
+// Member is a subject within a program or, seen from the subject, a program
+// that includes it.
 type Member struct {
 	Product Product
-	// Core is false for an elective unit of a qualification. Every unit of a
-	// skill set is core.
+	// Core is false for an elective.
 	Core bool
 }
 
-// Detail is a product with its units (for a qualification or skill set) or
-// the products that include it (for a unit).
+// Detail is a product with its subjects (for a program) or the programs
+// that include it (for a subject), and the checks on its data.
 type Detail struct {
 	Product
-	Units  []Member
-	PartOf []Member
+	Subjects []Member
+	PartOf   []Member
+	Checks   []Check
 }
 
 // NewProduct is what is needed to add a product.
 type NewProduct struct {
-	Code  string
-	Title string
-	Kind  Kind
-}
-
-// Changes are the editable fields of a product. Nil leaves a field as it is.
-type Changes struct {
-	Title  *string
-	Active *bool
+	Kind            Kind
+	ReferenceNumber string
+	Details
 }
 
 // Filter selects products to list.
 type Filter struct {
-	// Kind limits the list to one kind; empty means every kind.
+	// Kind limits the list to one kind; empty means both.
 	Kind Kind
-	// Query matches part of the code or title, case ignored.
+	// Query matches part of the reference number or name, case ignored.
 	Query string
 	// IncludeInactive also lists products no longer offered.
 	IncludeInactive bool
@@ -108,22 +236,32 @@ type Filter struct {
 // as truncated: narrow the filter.
 const MaxListed = 500
 
-// Limits on input, matching the database constraints.
+// Limits from the standard, matching the database constraints.
 const (
-	maxTitle = 200
-	maxQuery = 100
+	maxName            = 100  // DEPR0009
+	maxProgramHours    = 6000 // BRDG00089
+	maxSubjectHours    = 1500 // BRDG00025
+	warnProgramHours   = 3000 // BRDG00090
+	reviewSubjectHours = 400  // BRDQ00012
+	maxQuery           = 100
 )
 
-var validCode = regexp.MustCompile(`^[A-Z0-9]{3,12}$`)
+var (
+	validReferenceNumber = regexp.MustCompile(`^[A-Za-z0-9]{1,25}$`) // DEPR0011
+	validOccupation      = regexp.MustCompile(`^([1-8][0-9]{0,5}|GEN19|GEN20|NONVET)$`)
+	digits4              = regexp.MustCompile(`^[0-9]{4}$`)
+	digits6              = regexp.MustCompile(`^[0-9]{6}$`)
+)
 
 // Errors returned by the Service.
 var (
-	ErrNotFound  = errors.New("training product not found")
-	ErrCodeTaken = errors.New("a training product with this code already exists")
+	ErrNotFound          = errors.New("training product not found")
+	ErrReferenceNumTaken = errors.New("a training product with this reference number already exists")
 )
 
 // ValidationError lists what is wrong with the input, by field name. The
-// messages are written for the person entering the data.
+// messages are written for the person entering the data and name the rule
+// of the standard where there is one.
 type ValidationError struct {
 	Fields map[string]string
 }
@@ -156,68 +294,240 @@ func (p problems) err() error {
 	return &ValidationError{Fields: p}
 }
 
-// NormaliseCode trims a code and makes it upper case, as codes are written.
-func NormaliseCode(code string) string { return strings.ToUpper(strings.TrimSpace(code)) }
+// Field names, as used in forms, JSON and validation errors.
+const (
+	fieldKind         = "kind"
+	fieldReference    = "reference_number"
+	fieldName         = "name"
+	fieldProgramType  = "program_type"
+	fieldLevel        = "level_of_education"
+	fieldHours        = "nominal_hours"
+	fieldFoE          = "field_of_education"
+	fieldOccupation   = "occupation_identifier"
+	fieldVocational   = "vocational"
+	fieldActive       = "active"
+	fieldSubject      = "subject"
+	fieldSubjectRef   = "subject_reference_number"
+	ruleSuffixPattern = " (rule %s)."
+)
 
-func checkCode(p problems, code string) {
-	if !validCode.MatchString(code) {
-		p.add("code", "Enter a code of 3 to 12 letters and digits, such as BSB50120.")
-	}
+func rule(id string) string { return fmt.Sprintf(ruleSuffixPattern, id) }
+
+// NormaliseReferenceNumber trims a reference number. Its case is kept, but
+// uniqueness ignores case.
+func NormaliseReferenceNumber(ref string) string { return strings.TrimSpace(ref) }
+
+// normaliseText trims text and collapses runs of white space.
+func normaliseText(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+func (d Details) normalise() Details {
+	d.Name = normaliseText(d.Name)
+	d.ProgramType = strings.TrimSpace(d.ProgramType)
+	d.LevelOfEducation = strings.TrimSpace(d.LevelOfEducation)
+	d.OccupationIdentifier = strings.ToUpper(strings.TrimSpace(d.OccupationIdentifier))
+	d.FieldOfEducation = strings.TrimSpace(d.FieldOfEducation)
+
+	return d
 }
 
-// normaliseTitle trims a title and collapses runs of white space.
-func normaliseTitle(title string) string { return strings.Join(strings.Fields(title), " ") }
+// validate checks a whole product: each field, then the rules that relate
+// fields to each other. Rules that need training.gov.au or NCVER reference
+// data are not checked here; Checks reports what may be missing.
+func validate(kind Kind, ref string, d Details) error {
+	p := problems{}
 
-func checkTitle(p problems, title string) {
+	if !kind.Valid() {
+		p.add(fieldKind, "Choose program or subject.")
+	}
+
 	switch {
-	case title == "":
-		p.add("title", "Enter a title.")
-	case !utf8.ValidString(title) || strings.ContainsFunc(title, unicode.IsControl):
-		p.add("title", "The title contains characters that are not allowed.")
-	case utf8.RuneCountInString(title) > maxTitle:
-		p.add("title", fmt.Sprintf("Enter a title of at most %d characters.", maxTitle))
-	}
-}
-
-// validate normalises n and reports what is wrong with it.
-func (n NewProduct) validate() (NewProduct, error) {
-	n.Code = NormaliseCode(n.Code)
-	n.Title = normaliseTitle(n.Title)
-
-	p := problems{}
-	checkCode(p, n.Code)
-	checkTitle(p, n.Title)
-
-	if !n.Kind.Valid() {
-		p.add("kind", "Choose a kind of training product.")
+	case ref == "" && kind == KindSubject:
+		p.add(fieldReference, "Enter a reference number"+rule("BRDE00016"))
+	case ref == "":
+		p.add(fieldReference, "Enter a reference number"+rule("BRDG00044"))
+	case !validReferenceNumber.MatchString(ref):
+		p.add(fieldReference, "Use 1 to 25 letters and digits, such as BSB50120.")
 	}
 
-	return n, p.err()
-}
+	switch {
+	case d.Name == "":
+		// The standard lets the name be blank when training.gov.au has it
+		// (BRDG00038), but staff need it to recognise the product.
+		p.add(fieldName, "Enter a name.")
+	case !utf8.ValidString(d.Name) || strings.ContainsFunc(d.Name, unicode.IsControl):
+		p.add(fieldName, "The name contains characters that are not allowed.")
+	case utf8.RuneCountInString(d.Name) > maxName:
+		p.add(fieldName, fmt.Sprintf("Enter a name of at most %d characters.", maxName))
+	}
 
-// apply returns cur with c applied, the names of the fields that changed,
-// and what is wrong with the changes.
-func (c Changes) apply(cur Product) (Product, []string, error) {
-	p := problems{}
-
-	var changed []string
-
-	if c.Title != nil {
-		title := normaliseTitle(*c.Title)
-		checkTitle(p, title)
-
-		if title != cur.Title {
-			cur.Title = title
-			changed = append(changed, "title")
+	if kind == KindSubject {
+		for field, set := range map[string]bool{
+			fieldProgramType: d.ProgramType != "", fieldLevel: d.LevelOfEducation != "", fieldOccupation: d.OccupationIdentifier != "",
+		} {
+			if set {
+				p.add(field, "This applies to programs only.")
+			}
 		}
 	}
 
-	if c.Active != nil && *c.Active != cur.Active {
-		cur.Active = *c.Active
-		changed = append(changed, "active")
+	if d.ProgramType != "" && !known(ProgramTypes, d.ProgramType) {
+		p.add(fieldProgramType, "Choose a program type.")
 	}
 
-	return cur, changed, p.err()
+	if d.LevelOfEducation != "" && !known(LevelsOfEducation, d.LevelOfEducation) {
+		p.add(fieldLevel, "Choose a level of education.")
+	}
+
+	checkHours(p, kind, d.NominalHours)
+	checkFieldOfEducation(p, kind, d.FieldOfEducation)
+
+	if d.OccupationIdentifier != "" && !validOccupation.MatchString(d.OccupationIdentifier) {
+		p.add(fieldOccupation, "Enter an OSCA occupation code of up to 6 digits, or GEN19, GEN20 or NONVET"+rule("BRDE00014"))
+	}
+
+	if kind == KindProgram {
+		checkProgramRules(p, d)
+	}
+
+	return p.err()
+}
+
+func checkHours(p problems, kind Kind, hours *int) {
+	switch {
+	case hours == nil:
+		if kind == KindProgram {
+			p.add(fieldHours, "Enter the nominal hours: they are required for every program"+rule("BRDG00026"))
+		}
+	case *hours < 0:
+		p.add(fieldHours, "Enter nominal hours of 0 or more.")
+	case kind == KindProgram && *hours > maxProgramHours:
+		p.add(fieldHours, fmt.Sprintf("A program's nominal hours cannot be over %d", maxProgramHours)+rule("BRDG00089"))
+	case kind == KindSubject && *hours > maxSubjectHours:
+		p.add(fieldHours, fmt.Sprintf("A subject's nominal hours cannot be over %d", maxSubjectHours)+rule("BRDG00025"))
+	}
+}
+
+func checkFieldOfEducation(p problems, kind Kind, foe string) {
+	switch {
+	case foe == "":
+	case kind == KindProgram && !digits4.MatchString(foe):
+		p.add(fieldFoE, "Enter a 4-digit field of education code for a program"+rule("BRDE00036"))
+	case kind == KindSubject && !digits6.MatchString(foe):
+		p.add(fieldFoE, "Enter a 6-digit field of education code for a subject"+rule("BRDE00035"))
+	}
+}
+
+// checkProgramRules applies the rules between a program's fields, where
+// both fields are recorded.
+func checkProgramRules(p problems, d Details) {
+	if d.Vocational != nil && d.OccupationIdentifier != "" {
+		switch {
+		case *d.Vocational && d.OccupationIdentifier == OccupationNonVET:
+			p.add(fieldOccupation, "A vocational program cannot have the occupation NONVET"+rule("BRDG00028"))
+		case !*d.Vocational && d.OccupationIdentifier != OccupationNonVET:
+			p.add(fieldOccupation, "A program that is not vocational must have the occupation NONVET"+rule("BRDG00099"))
+		}
+	}
+
+	if d.LevelOfEducation != "" {
+		switch {
+		case d.ProgramType == ProgramTypeOther && !slices.Contains(levelsForOtherProgram, d.LevelOfEducation):
+			p.add(fieldLevel, "An other program must be Year 10, 11 or 12, other non-award, a statement of attainment, "+
+				"bridging and enabling, or education not elsewhere classified"+rule("BRDG00086"))
+		case d.ProgramType == ProgramTypeHigherQual && !slices.Contains(levelsForHigherQual, d.LevelOfEducation):
+			p.add(fieldLevel, "A higher-level qualification must be a diploma, advanced diploma, associate degree, "+
+				"vocational degree, bachelor degree, graduate certificate or graduate diploma"+rule("BRDG00087"))
+		}
+
+		if d.Vocational != nil && !*d.Vocational && slices.Contains(vocationalLevels, d.LevelOfEducation) {
+			p.add(fieldVocational, "A program at this level of education must be vocational"+rule("BRDG00088"))
+		}
+	}
+}
+
+// Severity says how a Check should be treated.
+type Severity string
+
+// Severities.
+const (
+	// SeverityWarning is a STARS warning or data quality rule: the data can
+	// be reported, but should be reviewed.
+	SeverityWarning Severity = "warning"
+	// SeverityNeededUnlessListed marks a field STARS requires unless the
+	// reference number is on training.gov.au (or, for a subject's hours, on
+	// NCVER's list of agreed hours), which supplies it instead.
+	SeverityNeededUnlessListed Severity = "needed_unless_listed"
+)
+
+// Check is something about a product's data to review before reporting.
+type Check struct {
+	Rule     string
+	Severity Severity
+	Field    string
+	Message  string
+}
+
+// Checks reports the warnings and possibly missing fields of p. Rules that
+// fail outright are enforced when data is saved, so they never appear here.
+func Checks(p Product) []Check {
+	var out []Check
+
+	add := func(ruleID string, sev Severity, field, msg string) {
+		out = append(out, Check{Rule: ruleID, Severity: sev, Field: field, Message: msg})
+	}
+
+	missing := func(ruleID, field, what string) {
+		add(ruleID, SeverityNeededUnlessListed, field, what+" is needed unless the reference number is on training.gov.au.")
+	}
+
+	switch p.Kind {
+	case KindProgram:
+		if p.NominalHours != nil && *p.NominalHours >= warnProgramHours {
+			add("BRDG00090", SeverityWarning, fieldHours, fmt.Sprintf("A program's nominal hours should be fewer than %d.", warnProgramHours))
+		}
+
+		if p.Vocational != nil && !*p.Vocational && p.ProgramType == ProgramTypeHigherQual {
+			add("BRDG00098", SeverityWarning, fieldProgramType, "A higher-level qualification is expected to be vocational.")
+		}
+
+		if p.ProgramType == "" {
+			missing("BRDG00045", fieldProgramType, "The program type")
+		}
+
+		if p.LevelOfEducation == "" {
+			missing("BRDG00085", fieldLevel, "The level of education")
+		}
+
+		if p.FieldOfEducation == "" {
+			missing("BRDG00084", fieldFoE, "The field of education")
+		}
+
+		if p.OccupationIdentifier == "" {
+			missing("BRDG00029", fieldOccupation, "The occupation identifier")
+		}
+
+		if p.Vocational == nil {
+			missing("BRDG00091", fieldVocational, "The vocational education indicator")
+		}
+	case KindSubject:
+		if p.NominalHours == nil {
+			add("BRDG00027", SeverityNeededUnlessListed, fieldHours,
+				"Nominal hours are needed unless the subject is on NCVER's list of agreed hours.")
+		} else if *p.NominalHours > reviewSubjectHours {
+			add("BRDQ00012", SeverityWarning, fieldHours,
+				fmt.Sprintf("NCVER's data quality checks flag submissions with too many subjects over %d nominal hours: check this is right.", reviewSubjectHours))
+		}
+
+		if p.FieldOfEducation == "" {
+			missing("BRDG00167", fieldFoE, "The field of education")
+		}
+
+		if p.Vocational == nil {
+			missing("BRDG00168", fieldVocational, "The vocational education indicator")
+		}
+	}
+
+	return out
 }
 
 // likePattern turns a search query into an ILIKE pattern that matches it

@@ -5,6 +5,8 @@ import (
 	"embed"
 	"errors"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -25,18 +27,18 @@ var pageFiles embed.FS
 // pages are the catalogue's templates, each combined with the shared layout
 // (ADR 0007).
 type pages struct {
-	list, product, create, edit, notFound *web.Template
+	list, product, chooseKind, form, notFound *web.Template
 }
 
 func newPages(r *web.Renderer) pages {
 	parse := func(name string) *web.Template { return r.MustParse(pageFiles, "web/errors.html", "web/"+name) }
 
 	return pages{
-		list:     parse("list.html"),
-		product:  parse("product.html"),
-		create:   parse("new.html"),
-		edit:     parse("edit.html"),
-		notFound: parse("notfound.html"),
+		list:       parse("list.html"),
+		product:    parse("product.html"),
+		chooseKind: parse("choose.html"),
+		form:       parse("form.html"),
+		notFound:   parse("notfound.html"),
 	}
 }
 
@@ -50,8 +52,11 @@ func (p page) VisitPostCatalogueNewPageResponse(w http.ResponseWriter) error    
 func (p page) VisitGetCatalogueProductPageResponse(w http.ResponseWriter) error { return p.Write(w) }
 func (p page) VisitGetCatalogueEditPageResponse(w http.ResponseWriter) error    { return p.Write(w) }
 func (p page) VisitPostCatalogueEditPageResponse(w http.ResponseWriter) error   { return p.Write(w) }
-func (p page) VisitPostCatalogueUnitPageResponse(w http.ResponseWriter) error   { return p.Write(w) }
-func (p page) VisitPostCatalogueUnitRemovePageResponse(w http.ResponseWriter) error {
+func (p page) VisitPostCatalogueSubjectPageResponse(w http.ResponseWriter) error {
+	return p.Write(w)
+}
+
+func (p page) VisitPostCatalogueSubjectRemovePageResponse(w http.ResponseWriter) error {
 	return p.Write(w)
 }
 
@@ -69,15 +74,18 @@ func (s seeOther) write(w http.ResponseWriter) error {
 
 func (s seeOther) VisitPostCatalogueNewPageResponse(w http.ResponseWriter) error  { return s.write(w) }
 func (s seeOther) VisitPostCatalogueEditPageResponse(w http.ResponseWriter) error { return s.write(w) }
-func (s seeOther) VisitPostCatalogueUnitPageResponse(w http.ResponseWriter) error { return s.write(w) }
-func (s seeOther) VisitPostCatalogueUnitRemovePageResponse(w http.ResponseWriter) error {
+func (s seeOther) VisitPostCatalogueSubjectPageResponse(w http.ResponseWriter) error {
+	return s.write(w)
+}
+
+func (s seeOther) VisitPostCatalogueSubjectRemovePageResponse(w http.ResponseWriter) error {
 	return s.write(w)
 }
 
 func productPath(id uuid.UUID) seeOther { return seeOther("/catalogue/" + id.String()) }
 
-func (s *Service) render(ctx context.Context, t *web.Template, status int, title, path string, data any) (page, error) {
-	r, err := t.Render(ctx, status, web.Page{Title: title, Path: path, Viewer: s.opts.Viewer(ctx), Data: data})
+func (s *Service) render(ctx context.Context, t *web.Template, status int, title string, data any) (page, error) {
+	r, err := t.Render(ctx, status, web.Page{Title: title, Path: "/catalogue", Viewer: s.opts.Viewer(ctx), Data: data})
 
 	return page{r}, err //nolint:wrapcheck // Render names the page
 }
@@ -85,19 +93,20 @@ func (s *Service) render(ctx context.Context, t *web.Template, status int, title
 func (s *Service) canManage(ctx context.Context) bool { return s.opts.Viewer(ctx).Can(PermManage) }
 
 func (s *Service) notFound(ctx context.Context) (page, error) {
-	return s.render(ctx, s.pages.notFound, http.StatusNotFound, "Training product not found", "", nil)
+	return s.render(ctx, s.pages.notFound, http.StatusNotFound, "Training product not found", nil)
 }
 
 type kindOption struct {
 	Value    Kind
 	Label    string
+	Hint     string
 	Selected bool
 }
 
 func kindOptions(selected Kind) []kindOption {
 	out := make([]kindOption, 0, len(Kinds()))
 	for _, k := range Kinds() {
-		out = append(out, kindOption{Value: k, Label: k.Label(), Selected: k == selected})
+		out = append(out, kindOption{Value: k, Label: k.Label(), Hint: k.Hint(), Selected: k == selected})
 	}
 
 	return out
@@ -131,57 +140,174 @@ func (s *Service) GetCataloguePage(ctx context.Context, req api.GetCataloguePage
 		d.Products, d.Truncated = products, truncated
 	}
 
-	return s.render(ctx, s.pages.list, http.StatusOK, "Catalogue", "/catalogue", d)
+	return s.render(ctx, s.pages.list, http.StatusOK, "Catalogue", d)
 }
 
-type createData struct {
-	Code, Title string
-	Kinds       []kindOption
-	Errors      map[string]string
+// formData is the add or edit form. Values hold the text as entered, so a
+// form with problems comes back as it was typed.
+type formData struct {
+	New             bool
+	Kind            Kind
+	ID              uuid.UUID
+	ReferenceNumber string
+	Values          map[string]string
+	Active          bool
+	ProgramTypes    []Option
+	Levels          []Option
+	Errors          map[string]string
 }
 
-// GetCatalogueNewPage shows the form to add a product.
-func (s *Service) GetCatalogueNewPage(ctx context.Context, _ api.GetCatalogueNewPageRequestObject) (api.GetCatalogueNewPageResponseObject, error) {
-	return s.render(ctx, s.pages.create, http.StatusOK, "Add a training product", "/catalogue", createData{Kinds: kindOptions("")})
+func (f formData) IsProgram() bool { return f.Kind == KindProgram }
+
+func newForm(kind Kind) formData {
+	return formData{Kind: kind, Values: map[string]string{}, ProgramTypes: ProgramTypes, Levels: LevelsOfEducation, Active: true}
+}
+
+func formFromProduct(p Product) formData {
+	f := newForm(p.Kind)
+	f.ID, f.ReferenceNumber, f.Active = p.ID, p.ReferenceNumber, p.Active
+	f.Values = map[string]string{
+		fieldName: p.Name, fieldProgramType: p.ProgramType, fieldLevel: p.LevelOfEducation,
+		fieldFoE: p.FieldOfEducation, fieldOccupation: p.OccupationIdentifier,
+	}
+
+	if p.NominalHours != nil {
+		f.Values[fieldHours] = strconv.Itoa(*p.NominalHours)
+	}
+
+	if p.Vocational != nil {
+		f.Values[fieldVocational] = map[bool]string{true: "yes", false: "no"}[*p.Vocational]
+	}
+
+	return f
+}
+
+// parseForm reads the details from a submitted form. Problems that come
+// from the form itself (hours that are not a number, a vocational answer
+// other than yes or no) are returned for the form to show.
+func parseForm(b api.CatalogueProductForm) (Details, map[string]string, problems) {
+	get := func(s *string) string {
+		if s == nil {
+			return ""
+		}
+
+		return strings.TrimSpace(*s)
+	}
+
+	values := map[string]string{
+		fieldName: b.Name, fieldProgramType: get(b.ProgramType), fieldLevel: get(b.LevelOfEducation),
+		fieldHours: get(b.NominalHours), fieldFoE: get(b.FieldOfEducation), fieldOccupation: get(b.OccupationIdentifier),
+		fieldVocational: get(b.Vocational),
+	}
+
+	d := Details{
+		Name: b.Name, ProgramType: values[fieldProgramType], LevelOfEducation: values[fieldLevel],
+		FieldOfEducation: values[fieldFoE], OccupationIdentifier: values[fieldOccupation], Active: b.Active != nil,
+	}
+
+	p := problems{}
+
+	if h := values[fieldHours]; h != "" {
+		n, err := strconv.Atoi(h)
+		if err != nil {
+			p.add(fieldHours, "Enter the nominal hours as a whole number, such as 120.")
+		} else {
+			d.NominalHours = &n
+		}
+	}
+
+	switch values[fieldVocational] {
+	case "":
+	case "yes", "no":
+		v := values[fieldVocational] == "yes"
+		d.Vocational = &v
+	default:
+		p.add(fieldVocational, "Choose yes or no.")
+	}
+
+	return d, values, p
+}
+
+// merge adds the service's problems to the form's own.
+func merge(p problems, err error) (map[string]string, error) {
+	var verr *ValidationError
+
+	switch {
+	case err == nil:
+	case errors.As(err, &verr):
+		for k, v := range verr.Fields {
+			p.add(k, v)
+		}
+	default:
+		return nil, err
+	}
+
+	return p, nil
+}
+
+// GetCatalogueNewPage asks whether to add a program or a subject, then shows
+// the form for that kind.
+func (s *Service) GetCatalogueNewPage(ctx context.Context, req api.GetCatalogueNewPageRequestObject) (api.GetCatalogueNewPageResponseObject, error) {
+	if req.Params.Kind == nil || !Kind(*req.Params.Kind).Valid() {
+		return s.render(ctx, s.pages.chooseKind, http.StatusOK, "Add to the catalogue", kindOptions(""))
+	}
+
+	f := newForm(Kind(*req.Params.Kind))
+	f.New = true
+
+	return s.render(ctx, s.pages.form, http.StatusOK, "Add a "+strings.ToLower(f.Kind.Label()), f)
 }
 
 // PostCatalogueNewPage adds a product from the form, or shows the form again
 // with the problems marked.
 func (s *Service) PostCatalogueNewPage(ctx context.Context, req api.PostCatalogueNewPageRequestObject) (api.PostCatalogueNewPageResponseObject, error) {
-	n := NewProduct{Code: req.Body.Code, Title: req.Body.Title, Kind: Kind(req.Body.Kind)}
-
-	p, err := s.Create(ctx, n)
-	if err == nil {
-		return productPath(p.ID), nil
+	kind := Kind(strings.TrimSpace(deref(req.Body.Kind)))
+	if !kind.Valid() {
+		return s.render(ctx, s.pages.chooseKind, http.StatusUnprocessableEntity, "Add to the catalogue", kindOptions(""))
 	}
 
-	d := createData{Code: n.Code, Title: n.Title, Kinds: kindOptions(n.Kind)}
+	d, values, formProblems := parseForm(*req.Body)
+	ref := NormaliseReferenceNumber(deref(req.Body.ReferenceNumber))
 
-	var verr *ValidationError
+	var err error
 
-	switch {
-	case errors.As(err, &verr):
-		d.Errors = verr.Fields
-	case errors.Is(err, ErrCodeTaken):
-		d.Errors = map[string]string{"code": "A training product with this code is already in the catalogue."}
-	default:
+	if len(formProblems) == 0 {
+		var p Product
+
+		p, err = s.Create(ctx, NewProduct{Kind: kind, ReferenceNumber: ref, Details: d})
+		if err == nil {
+			return productPath(p.ID), nil
+		}
+
+		if errors.Is(err, ErrReferenceNumTaken) {
+			err = &ValidationError{Fields: map[string]string{fieldReference: "A program or subject with this reference number is already in the catalogue."}}
+		}
+	}
+
+	fields, err := merge(formProblems, err)
+	if err != nil {
 		return nil, err
 	}
 
-	return s.render(ctx, s.pages.create, http.StatusUnprocessableEntity, "Add a training product", "/catalogue", d)
+	f := newForm(kind)
+	f.New, f.ReferenceNumber, f.Values, f.Errors = true, ref, values, fields
+
+	return s.render(ctx, s.pages.form, http.StatusUnprocessableEntity, "Add a "+strings.ToLower(kind.Label()), f)
 }
 
 type productData struct {
 	Detail
 
-	CanManage bool
-	UnitCode  string
-	Core      bool
-	Errors    map[string]string
+	CanManage      bool
+	SubjectRef     string
+	Core           bool
+	Errors         map[string]string
+	Warnings       []Check
+	NeededUnlessOn []Check
 }
 
-// GetCatalogueProductPage shows a product and its units, and audits the
-// view.
+// GetCatalogueProductPage shows a product, its checks and its subjects or
+// programs, and audits the view.
 func (s *Service) GetCatalogueProductPage(ctx context.Context, req api.GetCatalogueProductPageRequestObject) (api.GetCatalogueProductPageResponseObject, error) {
 	d, err := s.Get(ctx, req.Id)
 	if errors.Is(err, ErrNotFound) {
@@ -198,14 +324,15 @@ func (s *Service) GetCatalogueProductPage(ctx context.Context, req api.GetCatalo
 }
 
 func (s *Service) renderProduct(ctx context.Context, status int, d productData) (page, error) {
-	return s.render(ctx, s.pages.product, status, d.Code+" "+d.Title, "/catalogue", d)
-}
+	for _, c := range d.Checks {
+		if c.Severity == SeverityWarning {
+			d.Warnings = append(d.Warnings, c)
+		} else {
+			d.NeededUnlessOn = append(d.NeededUnlessOn, c)
+		}
+	}
 
-type editData struct {
-	Product Product
-	Title   string
-	Active  bool
-	Errors  map[string]string
+	return s.render(ctx, s.pages.product, status, d.ReferenceNumber+" "+d.Name, d)
 }
 
 // GetCatalogueEditPage shows the form to change a product.
@@ -219,56 +346,63 @@ func (s *Service) GetCatalogueEditPage(ctx context.Context, req api.GetCatalogue
 		return nil, err
 	}
 
-	return s.render(ctx, s.pages.edit, http.StatusOK, "Change "+d.Code, "/catalogue",
-		editData{Product: d.Product, Title: d.Title, Active: d.Active})
+	return s.render(ctx, s.pages.form, http.StatusOK, "Change "+d.ReferenceNumber, formFromProduct(d.Product))
 }
 
 // PostCatalogueEditPage saves the form, or shows it again with the problems
-// marked. An unticked checkbox is not sent, so a missing active means not
-// offered.
+// marked. Blank fields are cleared. An unticked checkbox is not sent, so a
+// missing active means no longer offered.
 func (s *Service) PostCatalogueEditPage(ctx context.Context, req api.PostCatalogueEditPageRequestObject) (api.PostCatalogueEditPageResponseObject, error) {
-	active := req.Body.Active != nil
-
-	p, err := s.Update(ctx, req.Id, Changes{Title: &req.Body.Title, Active: &active})
-	if err == nil {
-		return productPath(p.ID), nil
-	}
-
+	cur, err := s.Get(ctx, req.Id)
 	if errors.Is(err, ErrNotFound) {
 		return s.notFound(ctx)
 	}
 
-	var verr *ValidationError
-	if !errors.As(err, &verr) {
-		return nil, err
-	}
-
-	cur, err := s.Get(ctx, req.Id)
 	if err != nil {
 		return nil, err
 	}
 
-	return s.render(ctx, s.pages.edit, http.StatusUnprocessableEntity, "Change "+cur.Code, "/catalogue",
-		editData{Product: cur.Product, Title: req.Body.Title, Active: active, Errors: verr.Fields})
+	d, values, formProblems := parseForm(*req.Body)
+
+	if len(formProblems) == 0 {
+		_, err = s.Update(ctx, req.Id, d)
+		if err == nil {
+			return productPath(req.Id), nil
+		}
+
+		if errors.Is(err, ErrNotFound) {
+			return s.notFound(ctx)
+		}
+	}
+
+	fields, err := merge(formProblems, err)
+	if err != nil {
+		return nil, err
+	}
+
+	f := formFromProduct(cur.Product)
+	f.Values, f.Active, f.Errors = values, d.Active, fields
+
+	return s.render(ctx, s.pages.form, http.StatusUnprocessableEntity, "Change "+cur.ReferenceNumber, f)
 }
 
-// PostCatalogueUnitPage adds a unit, found by its code, to a qualification
-// or skill set, or shows the product page again with the problem marked.
-func (s *Service) PostCatalogueUnitPage(ctx context.Context, req api.PostCatalogueUnitPageRequestObject) (api.PostCatalogueUnitPageResponseObject, error) {
+// PostCatalogueSubjectPage adds a subject, found by its reference number, to
+// a program, or shows the program's page again with the problem marked.
+func (s *Service) PostCatalogueSubjectPage(ctx context.Context, req api.PostCatalogueSubjectPageRequestObject) (api.PostCatalogueSubjectPageResponseObject, error) {
 	core := req.Body.Core == nil || *req.Body.Core != "elective"
-	code := NormaliseCode(req.Body.UnitCode)
+	ref := NormaliseReferenceNumber(req.Body.SubjectReferenceNumber)
 
 	var fields map[string]string
 
-	unit, err := s.ByCode(ctx, code)
+	subj, err := s.ByReferenceNumber(ctx, ref)
 
 	switch {
 	case errors.Is(err, ErrNotFound):
-		fields = map[string]string{"unit_code": "There is no unit with this code in the catalogue. Add it first."}
+		fields = map[string]string{fieldSubjectRef: "There is no subject with this reference number in the catalogue. Add it first."}
 	case err != nil:
 		return nil, err
 	default:
-		err = s.SetUnit(ctx, req.Id, unit.ID, core)
+		err = s.SetSubject(ctx, req.Id, subj.ID, core)
 
 		var verr *ValidationError
 
@@ -281,8 +415,8 @@ func (s *Service) PostCatalogueUnitPage(ctx context.Context, req api.PostCatalog
 			fields = map[string]string{}
 
 			for k, v := range verr.Fields {
-				if k == "unit" {
-					k = "unit_code"
+				if k == fieldSubject {
+					k = fieldSubjectRef
 				}
 
 				fields[k] = v
@@ -302,14 +436,13 @@ func (s *Service) PostCatalogueUnitPage(ctx context.Context, req api.PostCatalog
 	}
 
 	return s.renderProduct(ctx, http.StatusUnprocessableEntity, productData{
-		Detail: d, CanManage: true, UnitCode: code, Core: core, Errors: fields,
+		Detail: d, CanManage: true, SubjectRef: ref, Core: core, Errors: fields,
 	})
 }
 
-// PostCatalogueUnitRemovePage takes a unit out of a qualification or skill
-// set.
-func (s *Service) PostCatalogueUnitRemovePage(ctx context.Context, req api.PostCatalogueUnitRemovePageRequestObject) (api.PostCatalogueUnitRemovePageResponseObject, error) {
-	err := s.RemoveUnit(ctx, req.Id, req.UnitId)
+// PostCatalogueSubjectRemovePage takes a subject out of a program.
+func (s *Service) PostCatalogueSubjectRemovePage(ctx context.Context, req api.PostCatalogueSubjectRemovePageRequestObject) (api.PostCatalogueSubjectRemovePageResponseObject, error) {
+	err := s.RemoveSubject(ctx, req.Id, req.SubjectId)
 	if errors.Is(err, ErrNotFound) {
 		return s.notFound(ctx)
 	}
@@ -319,4 +452,12 @@ func (s *Service) PostCatalogueUnitRemovePage(ctx context.Context, req api.PostC
 	}
 
 	return productPath(req.Id), nil
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+
+	return *s
 }

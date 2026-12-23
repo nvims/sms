@@ -7,24 +7,23 @@ package cataloguedb
 
 import (
 	"context"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const deleteProductUnit = `-- name: DeleteProductUnit :execrows
-DELETE FROM catalogue.product_units
-WHERE product_id = $1 AND unit_id = $2
+const deleteProgramSubject = `-- name: DeleteProgramSubject :execrows
+DELETE FROM catalogue.program_subjects
+WHERE program_id = $1 AND subject_id = $2
 `
 
-type DeleteProductUnitParams struct {
-	ProductID uuid.UUID
-	UnitID    uuid.UUID
+type DeleteProgramSubjectParams struct {
+	ProgramID uuid.UUID
+	SubjectID uuid.UUID
 }
 
-func (q *Queries) DeleteProductUnit(ctx context.Context, arg DeleteProductUnitParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteProductUnit, arg.ProductID, arg.UnitID)
+func (q *Queries) DeleteProgramSubject(ctx context.Context, arg DeleteProgramSubjectParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteProgramSubject, arg.ProgramID, arg.SubjectID)
 	if err != nil {
 		return 0, err
 	}
@@ -32,8 +31,7 @@ func (q *Queries) DeleteProductUnit(ctx context.Context, arg DeleteProductUnitPa
 }
 
 const getProduct = `-- name: GetProduct :one
-SELECT id, code, title, kind, active, created_at, updated_at
-FROM catalogue.training_products WHERE id = $1
+SELECT id, kind, reference_number, name, program_type, level_of_education, nominal_hours, field_of_education, occupation_identifier, vocational, active, created_at, updated_at FROM catalogue.training_products WHERE id = $1
 `
 
 func (q *Queries) GetProduct(ctx context.Context, id uuid.UUID) (CatalogueTrainingProduct, error) {
@@ -41,9 +39,15 @@ func (q *Queries) GetProduct(ctx context.Context, id uuid.UUID) (CatalogueTraini
 	var i CatalogueTrainingProduct
 	err := row.Scan(
 		&i.ID,
-		&i.Code,
-		&i.Title,
 		&i.Kind,
+		&i.ReferenceNumber,
+		&i.Name,
+		&i.ProgramType,
+		&i.LevelOfEducation,
+		&i.NominalHours,
+		&i.FieldOfEducation,
+		&i.OccupationIdentifier,
+		&i.Vocational,
 		&i.Active,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -51,19 +55,25 @@ func (q *Queries) GetProduct(ctx context.Context, id uuid.UUID) (CatalogueTraini
 	return i, err
 }
 
-const getProductByCode = `-- name: GetProductByCode :one
-SELECT id, code, title, kind, active, created_at, updated_at
-FROM catalogue.training_products WHERE code = $1
+const getProductByReferenceNumber = `-- name: GetProductByReferenceNumber :one
+SELECT id, kind, reference_number, name, program_type, level_of_education, nominal_hours, field_of_education, occupation_identifier, vocational, active, created_at, updated_at FROM catalogue.training_products
+WHERE upper(reference_number) = upper($1::text)
 `
 
-func (q *Queries) GetProductByCode(ctx context.Context, code string) (CatalogueTrainingProduct, error) {
-	row := q.db.QueryRow(ctx, getProductByCode, code)
+func (q *Queries) GetProductByReferenceNumber(ctx context.Context, referenceNumber string) (CatalogueTrainingProduct, error) {
+	row := q.db.QueryRow(ctx, getProductByReferenceNumber, referenceNumber)
 	var i CatalogueTrainingProduct
 	err := row.Scan(
 		&i.ID,
-		&i.Code,
-		&i.Title,
 		&i.Kind,
+		&i.ReferenceNumber,
+		&i.Name,
+		&i.ProgramType,
+		&i.LevelOfEducation,
+		&i.NominalHours,
+		&i.FieldOfEducation,
+		&i.OccupationIdentifier,
+		&i.Vocational,
 		&i.Active,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -72,8 +82,7 @@ func (q *Queries) GetProductByCode(ctx context.Context, code string) (CatalogueT
 }
 
 const getProductForUpdate = `-- name: GetProductForUpdate :one
-SELECT id, code, title, kind, active, created_at, updated_at
-FROM catalogue.training_products WHERE id = $1 FOR UPDATE
+SELECT id, kind, reference_number, name, program_type, level_of_education, nominal_hours, field_of_education, occupation_identifier, vocational, active, created_at, updated_at FROM catalogue.training_products WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) GetProductForUpdate(ctx context.Context, id uuid.UUID) (CatalogueTrainingProduct, error) {
@@ -81,9 +90,15 @@ func (q *Queries) GetProductForUpdate(ctx context.Context, id uuid.UUID) (Catalo
 	var i CatalogueTrainingProduct
 	err := row.Scan(
 		&i.ID,
-		&i.Code,
-		&i.Title,
 		&i.Kind,
+		&i.ReferenceNumber,
+		&i.Name,
+		&i.ProgramType,
+		&i.LevelOfEducation,
+		&i.NominalHours,
+		&i.FieldOfEducation,
+		&i.OccupationIdentifier,
+		&i.Vocational,
 		&i.Active,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -93,32 +108,56 @@ func (q *Queries) GetProductForUpdate(ctx context.Context, id uuid.UUID) (Catalo
 
 const insertProduct = `-- name: InsertProduct :one
 
-INSERT INTO catalogue.training_products (id, code, title, kind)
-VALUES ($1, $2, $3, $4)
-RETURNING id, code, title, kind, active, created_at, updated_at
+INSERT INTO catalogue.training_products (
+    id, kind, reference_number, name, program_type, level_of_education,
+    nominal_hours, field_of_education, occupation_identifier, vocational
+) VALUES (
+    $1, $2, $3, $4,
+    $5, $6, $7,
+    $8, $9, $10
+)
+RETURNING id, kind, reference_number, name, program_type, level_of_education, nominal_hours, field_of_education, occupation_identifier, vocational, active, created_at, updated_at
 `
 
 type InsertProductParams struct {
-	ID    uuid.UUID
-	Code  string
-	Title string
-	Kind  string
+	ID                   uuid.UUID
+	Kind                 string
+	ReferenceNumber      string
+	Name                 string
+	ProgramType          pgtype.Text
+	LevelOfEducation     pgtype.Text
+	NominalHours         pgtype.Int4
+	FieldOfEducation     pgtype.Text
+	OccupationIdentifier pgtype.Text
+	Vocational           pgtype.Bool
 }
 
 // Queries of the catalogue module. Run `go generate ./...` after editing.
 func (q *Queries) InsertProduct(ctx context.Context, arg InsertProductParams) (CatalogueTrainingProduct, error) {
 	row := q.db.QueryRow(ctx, insertProduct,
 		arg.ID,
-		arg.Code,
-		arg.Title,
 		arg.Kind,
+		arg.ReferenceNumber,
+		arg.Name,
+		arg.ProgramType,
+		arg.LevelOfEducation,
+		arg.NominalHours,
+		arg.FieldOfEducation,
+		arg.OccupationIdentifier,
+		arg.Vocational,
 	)
 	var i CatalogueTrainingProduct
 	err := row.Scan(
 		&i.ID,
-		&i.Code,
-		&i.Title,
 		&i.Kind,
+		&i.ReferenceNumber,
+		&i.Name,
+		&i.ProgramType,
+		&i.LevelOfEducation,
+		&i.NominalHours,
+		&i.FieldOfEducation,
+		&i.OccupationIdentifier,
+		&i.Vocational,
 		&i.Active,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -126,63 +165,14 @@ func (q *Queries) InsertProduct(ctx context.Context, arg InsertProductParams) (C
 	return i, err
 }
 
-const listProductUnits = `-- name: ListProductUnits :many
-SELECT p.id, p.code, p.title, p.kind, p.active, p.created_at, p.updated_at, pu.core
-FROM catalogue.product_units pu
-JOIN catalogue.training_products p ON p.id = pu.unit_id
-WHERE pu.product_id = $1
-ORDER BY pu.core DESC, p.code
-`
-
-type ListProductUnitsRow struct {
-	ID        uuid.UUID
-	Code      string
-	Title     string
-	Kind      string
-	Active    bool
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	Core      bool
-}
-
-func (q *Queries) ListProductUnits(ctx context.Context, productID uuid.UUID) ([]ListProductUnitsRow, error) {
-	rows, err := q.db.Query(ctx, listProductUnits, productID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListProductUnitsRow
-	for rows.Next() {
-		var i ListProductUnitsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Code,
-			&i.Title,
-			&i.Kind,
-			&i.Active,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.Core,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listProducts = `-- name: ListProducts :many
-SELECT id, code, title, kind, active, created_at, updated_at
-FROM catalogue.training_products
+SELECT id, kind, reference_number, name, program_type, level_of_education, nominal_hours, field_of_education, occupation_identifier, vocational, active, created_at, updated_at FROM catalogue.training_products
 WHERE ($1::text IS NULL OR kind = $1::text)
   AND ($2::boolean OR active)
   AND ($3::text IS NULL
-       OR code ILIKE $3::text ESCAPE '\'
-       OR title ILIKE $3::text ESCAPE '\')
-ORDER BY code
+       OR reference_number ILIKE $3::text ESCAPE '\'
+       OR name ILIKE $3::text ESCAPE '\')
+ORDER BY upper(reference_number)
 LIMIT $4
 `
 
@@ -210,9 +200,15 @@ func (q *Queries) ListProducts(ctx context.Context, arg ListProductsParams) ([]C
 		var i CatalogueTrainingProduct
 		if err := rows.Scan(
 			&i.ID,
-			&i.Code,
-			&i.Title,
 			&i.Kind,
+			&i.ReferenceNumber,
+			&i.Name,
+			&i.ProgramType,
+			&i.LevelOfEducation,
+			&i.NominalHours,
+			&i.FieldOfEducation,
+			&i.OccupationIdentifier,
+			&i.Vocational,
 			&i.Active,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -227,42 +223,90 @@ func (q *Queries) ListProducts(ctx context.Context, arg ListProductsParams) ([]C
 	return items, nil
 }
 
-const listProductsContaining = `-- name: ListProductsContaining :many
-SELECT p.id, p.code, p.title, p.kind, p.active, p.created_at, p.updated_at, pu.core
-FROM catalogue.product_units pu
-JOIN catalogue.training_products p ON p.id = pu.product_id
-WHERE pu.unit_id = $1
-ORDER BY p.code
+const listProgramSubjects = `-- name: ListProgramSubjects :many
+SELECT p.id, p.kind, p.reference_number, p.name, p.program_type, p.level_of_education, p.nominal_hours, p.field_of_education, p.occupation_identifier, p.vocational, p.active, p.created_at, p.updated_at, ps.core
+FROM catalogue.program_subjects ps
+JOIN catalogue.training_products p ON p.id = ps.subject_id
+WHERE ps.program_id = $1
+ORDER BY ps.core DESC, upper(p.reference_number)
 `
 
-type ListProductsContainingRow struct {
-	ID        uuid.UUID
-	Code      string
-	Title     string
-	Kind      string
-	Active    bool
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	Core      bool
+type ListProgramSubjectsRow struct {
+	CatalogueTrainingProduct CatalogueTrainingProduct
+	Core                     bool
 }
 
-func (q *Queries) ListProductsContaining(ctx context.Context, unitID uuid.UUID) ([]ListProductsContainingRow, error) {
-	rows, err := q.db.Query(ctx, listProductsContaining, unitID)
+func (q *Queries) ListProgramSubjects(ctx context.Context, programID uuid.UUID) ([]ListProgramSubjectsRow, error) {
+	rows, err := q.db.Query(ctx, listProgramSubjects, programID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListProductsContainingRow
+	var items []ListProgramSubjectsRow
 	for rows.Next() {
-		var i ListProductsContainingRow
+		var i ListProgramSubjectsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.Code,
-			&i.Title,
-			&i.Kind,
-			&i.Active,
-			&i.CreatedAt,
-			&i.UpdatedAt,
+			&i.CatalogueTrainingProduct.ID,
+			&i.CatalogueTrainingProduct.Kind,
+			&i.CatalogueTrainingProduct.ReferenceNumber,
+			&i.CatalogueTrainingProduct.Name,
+			&i.CatalogueTrainingProduct.ProgramType,
+			&i.CatalogueTrainingProduct.LevelOfEducation,
+			&i.CatalogueTrainingProduct.NominalHours,
+			&i.CatalogueTrainingProduct.FieldOfEducation,
+			&i.CatalogueTrainingProduct.OccupationIdentifier,
+			&i.CatalogueTrainingProduct.Vocational,
+			&i.CatalogueTrainingProduct.Active,
+			&i.CatalogueTrainingProduct.CreatedAt,
+			&i.CatalogueTrainingProduct.UpdatedAt,
+			&i.Core,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProgramsContaining = `-- name: ListProgramsContaining :many
+SELECT p.id, p.kind, p.reference_number, p.name, p.program_type, p.level_of_education, p.nominal_hours, p.field_of_education, p.occupation_identifier, p.vocational, p.active, p.created_at, p.updated_at, ps.core
+FROM catalogue.program_subjects ps
+JOIN catalogue.training_products p ON p.id = ps.program_id
+WHERE ps.subject_id = $1
+ORDER BY upper(p.reference_number)
+`
+
+type ListProgramsContainingRow struct {
+	CatalogueTrainingProduct CatalogueTrainingProduct
+	Core                     bool
+}
+
+func (q *Queries) ListProgramsContaining(ctx context.Context, subjectID uuid.UUID) ([]ListProgramsContainingRow, error) {
+	rows, err := q.db.Query(ctx, listProgramsContaining, subjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListProgramsContainingRow
+	for rows.Next() {
+		var i ListProgramsContainingRow
+		if err := rows.Scan(
+			&i.CatalogueTrainingProduct.ID,
+			&i.CatalogueTrainingProduct.Kind,
+			&i.CatalogueTrainingProduct.ReferenceNumber,
+			&i.CatalogueTrainingProduct.Name,
+			&i.CatalogueTrainingProduct.ProgramType,
+			&i.CatalogueTrainingProduct.LevelOfEducation,
+			&i.CatalogueTrainingProduct.NominalHours,
+			&i.CatalogueTrainingProduct.FieldOfEducation,
+			&i.CatalogueTrainingProduct.OccupationIdentifier,
+			&i.CatalogueTrainingProduct.Vocational,
+			&i.CatalogueTrainingProduct.Active,
+			&i.CatalogueTrainingProduct.CreatedAt,
+			&i.CatalogueTrainingProduct.UpdatedAt,
 			&i.Core,
 		); err != nil {
 			return nil, err
@@ -286,25 +330,55 @@ func (q *Queries) TouchProduct(ctx context.Context, id uuid.UUID) error {
 
 const updateProduct = `-- name: UpdateProduct :one
 UPDATE catalogue.training_products
-SET title = $1, active = $2, updated_at = now()
-WHERE id = $3
-RETURNING id, code, title, kind, active, created_at, updated_at
+SET name = $1,
+    program_type = $2,
+    level_of_education = $3,
+    nominal_hours = $4,
+    field_of_education = $5,
+    occupation_identifier = $6,
+    vocational = $7,
+    active = $8,
+    updated_at = now()
+WHERE id = $9
+RETURNING id, kind, reference_number, name, program_type, level_of_education, nominal_hours, field_of_education, occupation_identifier, vocational, active, created_at, updated_at
 `
 
 type UpdateProductParams struct {
-	Title  string
-	Active bool
-	ID     uuid.UUID
+	Name                 string
+	ProgramType          pgtype.Text
+	LevelOfEducation     pgtype.Text
+	NominalHours         pgtype.Int4
+	FieldOfEducation     pgtype.Text
+	OccupationIdentifier pgtype.Text
+	Vocational           pgtype.Bool
+	Active               bool
+	ID                   uuid.UUID
 }
 
 func (q *Queries) UpdateProduct(ctx context.Context, arg UpdateProductParams) (CatalogueTrainingProduct, error) {
-	row := q.db.QueryRow(ctx, updateProduct, arg.Title, arg.Active, arg.ID)
+	row := q.db.QueryRow(ctx, updateProduct,
+		arg.Name,
+		arg.ProgramType,
+		arg.LevelOfEducation,
+		arg.NominalHours,
+		arg.FieldOfEducation,
+		arg.OccupationIdentifier,
+		arg.Vocational,
+		arg.Active,
+		arg.ID,
+	)
 	var i CatalogueTrainingProduct
 	err := row.Scan(
 		&i.ID,
-		&i.Code,
-		&i.Title,
 		&i.Kind,
+		&i.ReferenceNumber,
+		&i.Name,
+		&i.ProgramType,
+		&i.LevelOfEducation,
+		&i.NominalHours,
+		&i.FieldOfEducation,
+		&i.OccupationIdentifier,
+		&i.Vocational,
 		&i.Active,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -312,35 +386,35 @@ func (q *Queries) UpdateProduct(ctx context.Context, arg UpdateProductParams) (C
 	return i, err
 }
 
-const upsertProductUnit = `-- name: UpsertProductUnit :one
+const upsertProgramSubject = `-- name: UpsertProgramSubject :one
 WITH previous AS (
-    SELECT pu.core FROM catalogue.product_units pu
-    WHERE pu.product_id = $1 AND pu.unit_id = $2
+    SELECT ps.core FROM catalogue.program_subjects ps
+    WHERE ps.program_id = $1 AND ps.subject_id = $2
 ), upsert AS (
-    INSERT INTO catalogue.product_units (product_id, unit_id, core)
+    INSERT INTO catalogue.program_subjects (program_id, subject_id, core)
     VALUES ($1, $2, $3)
-    ON CONFLICT (product_id, unit_id) DO UPDATE SET core = EXCLUDED.core
+    ON CONFLICT (program_id, subject_id) DO UPDATE SET core = EXCLUDED.core
 )
 SELECT EXISTS (SELECT 1 FROM previous) AS existed,
        coalesce((SELECT core FROM previous), false)::boolean AS previous_core
 `
 
-type UpsertProductUnitParams struct {
-	ProductID uuid.UUID
-	UnitID    uuid.UUID
+type UpsertProgramSubjectParams struct {
+	ProgramID uuid.UUID
+	SubjectID uuid.UUID
 	Core      bool
 }
 
-type UpsertProductUnitRow struct {
+type UpsertProgramSubjectRow struct {
 	Existed      bool
 	PreviousCore bool
 }
 
-// existed says whether the unit was already there, and previous_core what
-// its core flag was.
-func (q *Queries) UpsertProductUnit(ctx context.Context, arg UpsertProductUnitParams) (UpsertProductUnitRow, error) {
-	row := q.db.QueryRow(ctx, upsertProductUnit, arg.ProductID, arg.UnitID, arg.Core)
-	var i UpsertProductUnitRow
+// existed says whether the subject was already there, and previous_core
+// what its core flag was.
+func (q *Queries) UpsertProgramSubject(ctx context.Context, arg UpsertProgramSubjectParams) (UpsertProgramSubjectRow, error) {
+	row := q.db.QueryRow(ctx, upsertProgramSubject, arg.ProgramID, arg.SubjectID, arg.Core)
+	var i UpsertProgramSubjectRow
 	err := row.Scan(&i.Existed, &i.PreviousCore)
 	return i, err
 }

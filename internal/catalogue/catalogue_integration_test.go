@@ -47,12 +47,22 @@ func newService(t *testing.T) (*catalogue.Service, *pgxpool.Pool) {
 	return s, pool
 }
 
-func mustCreate(t *testing.T, s *catalogue.Service, code, title string, kind catalogue.Kind) catalogue.Product {
+func ptr[T any](v T) *T { return &v }
+
+func program(ref, name string) catalogue.NewProduct {
+	return catalogue.NewProduct{Kind: catalogue.KindProgram, ReferenceNumber: ref, Details: catalogue.Details{Name: name, NominalHours: ptr(1200)}}
+}
+
+func subject(ref, name string) catalogue.NewProduct {
+	return catalogue.NewProduct{Kind: catalogue.KindSubject, ReferenceNumber: ref, Details: catalogue.Details{Name: name}}
+}
+
+func mustCreate(t *testing.T, s *catalogue.Service, n catalogue.NewProduct) catalogue.Product {
 	t.Helper()
 
-	p, err := s.Create(t.Context(), catalogue.NewProduct{Code: code, Title: title, Kind: kind})
+	p, err := s.Create(t.Context(), n)
 	if err != nil {
-		t.Fatalf("Create(%s) error = %v", code, err)
+		t.Fatalf("Create(%s) error = %v", n.ReferenceNumber, err)
 	}
 
 	return p
@@ -101,27 +111,32 @@ func TestIntegrationCreateAndGet(t *testing.T) {
 
 	s, pool := newService(t)
 
-	q := mustCreate(t, s, "bsb50120", "Diploma of Business", catalogue.KindQualification)
-	if q.Code != "BSB50120" || !q.Active || q.ID == uuid.Nil || q.ID.Version() != 7 {
+	n := program(" bsb50120 ", "Diploma  of Business")
+	n.ProgramType, n.LevelOfEducation, n.FieldOfEducation, n.OccupationIdentifier, n.Vocational = "nat_accredited_qual", "dip", "0803", "511111", ptr(true)
+
+	q := mustCreate(t, s, n)
+	if q.ReferenceNumber != "bsb50120" || q.Name != "Diploma of Business" || !q.Active || q.ID.Version() != 7 ||
+		*q.NominalHours != 1200 || !*q.Vocational || q.LevelOfEducation != "dip" {
 		t.Fatalf("created %+v", q)
 	}
 
-	if got := auditOutbox(t, pool, q.ID); !slices.Equal(got, []string{`record.created ["code", "title", "kind"]`}) {
+	want := `record.created ["kind", "reference_number", "name", "program_type", "level_of_education", "nominal_hours", "field_of_education", "occupation_identifier", "vocational"]`
+	if got := auditOutbox(t, pool, q.ID); !slices.Equal(got, []string{want}) {
 		t.Errorf("audit = %q", got)
 	}
 
-	_, err := s.Create(t.Context(), catalogue.NewProduct{Code: "BSB50120", Title: "Again", Kind: catalogue.KindUnit})
-	if !errors.Is(err, catalogue.ErrCodeTaken) {
-		t.Errorf("duplicate code: error = %v, want ErrCodeTaken", err)
+	// Reference numbers are unique across programs and subjects, case ignored.
+	if _, err := s.Create(t.Context(), subject("BSB50120", "Again")); !errors.Is(err, catalogue.ErrReferenceNumTaken) {
+		t.Errorf("duplicate reference number: error = %v, want ErrReferenceNumTaken", err)
 	}
 
 	var verr *catalogue.ValidationError
-	if _, err := s.Create(t.Context(), catalogue.NewProduct{Code: "x", Kind: "course"}); !errors.As(err, &verr) || len(verr.Fields) != 3 {
+	if _, err := s.Create(t.Context(), catalogue.NewProduct{Kind: catalogue.KindProgram, ReferenceNumber: "x-1"}); !errors.As(err, &verr) || len(verr.Fields) != 3 {
 		t.Errorf("invalid product: error = %v, want 3 field problems", err)
 	}
 
 	d, err := s.Get(t.Context(), q.ID)
-	if err != nil || d.Code != "BSB50120" || len(d.Units) != 0 {
+	if err != nil || d.ReferenceNumber != "bsb50120" || len(d.Subjects) != 0 || len(d.Checks) != 0 {
 		t.Errorf("Get = %+v, %v", d, err)
 	}
 
@@ -129,8 +144,50 @@ func TestIntegrationCreateAndGet(t *testing.T) {
 		t.Errorf("Get(unknown) error = %v, want ErrNotFound", err)
 	}
 
-	if p, err := s.ByCode(t.Context(), " bsb50120"); err != nil || p.ID != q.ID {
-		t.Errorf("ByCode = %+v, %v", p, err)
+	if p, err := s.ByReferenceNumber(t.Context(), " BSB50120"); err != nil || p.ID != q.ID {
+		t.Errorf("ByReferenceNumber = %+v, %v", p, err)
+	}
+
+	// A bare subject saves, and its checks say what training.gov.au must supply.
+	subj := mustCreate(t, s, subject("C100MOD007", "Basic numeracy"))
+
+	d, err = s.Get(t.Context(), subj.ID)
+	if err != nil || len(d.Checks) != 3 || d.NominalHours != nil || d.Vocational != nil {
+		t.Errorf("subject = %+v, %v", d, err)
+	}
+}
+
+// TestIntegrationDatabaseEnforcesRules checks the database's own constraints
+// hold the rules if a row ever bypasses the service.
+func TestIntegrationDatabaseEnforcesRules(t *testing.T) {
+	t.Parallel()
+
+	s, pool := newService(t)
+	p := mustCreate(t, s, program("BSB50120", "Diploma of Business"))
+	u := mustCreate(t, s, subject("BSBOPS501", "Manage business resources"))
+
+	for name, stmt := range map[string]string{
+		"program hours over 6000":    `UPDATE catalogue.training_products SET nominal_hours = 6001 WHERE id = $1`,
+		"program without hours":      `UPDATE catalogue.training_products SET nominal_hours = NULL WHERE id = $1`,
+		"6-digit program FoE":        `UPDATE catalogue.training_products SET field_of_education = '080301' WHERE id = $1`,
+		"unknown level":              `UPDATE catalogue.training_products SET level_of_education = 'cert_v' WHERE id = $1`,
+		"bad occupation":             `UPDATE catalogue.training_products SET occupation_identifier = 'GEN21' WHERE id = $1`,
+		"name with trailing space":   `UPDATE catalogue.training_products SET name = 'Diploma ' WHERE id = $1`,
+		"reference number with dash": `UPDATE catalogue.training_products SET reference_number = 'BSB-1' WHERE id = $1`,
+	} {
+		if _, err := pool.Exec(t.Context(), stmt, p.ID); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+
+	for name, stmt := range map[string]string{
+		"subject hours over 1500": `UPDATE catalogue.training_products SET nominal_hours = 1501 WHERE id = $1`,
+		"4-digit subject FoE":     `UPDATE catalogue.training_products SET field_of_education = '0803' WHERE id = $1`,
+		"subject with a type":     `UPDATE catalogue.training_products SET program_type = 'other_program' WHERE id = $1`,
+	} {
+		if _, err := pool.Exec(t.Context(), stmt, u.ID); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
 	}
 }
 
@@ -139,16 +196,18 @@ func TestIntegrationList(t *testing.T) {
 
 	s, _ := newService(t)
 
-	mustCreate(t, s, "BSB50120", "Diploma of Business", catalogue.KindQualification)
-	mustCreate(t, s, "BSBOPS501", "Manage business resources", catalogue.KindUnit)
-	old := mustCreate(t, s, "BSBSS00123", "Entrepreneurship 100% Skill Set", catalogue.KindSkillSet)
+	mustCreate(t, s, program("BSB50120", "Diploma of Business"))
+	mustCreate(t, s, subject("BSBOPS501", "Manage business resources"))
+	old := mustCreate(t, s, program("BSBSS00123", "Entrepreneurship 100% Skill Set"))
 
-	inactive := false
-	if _, err := s.Update(t.Context(), old.ID, catalogue.Changes{Active: &inactive}); err != nil {
+	inactive := old.Details
+	inactive.Active = false
+
+	if _, err := s.Update(t.Context(), old.ID, inactive); err != nil {
 		t.Fatal(err)
 	}
 
-	codes := func(f catalogue.Filter) []string {
+	refs := func(f catalogue.Filter) []string {
 		t.Helper()
 
 		ps, truncated, err := s.List(t.Context(), f)
@@ -158,7 +217,7 @@ func TestIntegrationList(t *testing.T) {
 
 		out := make([]string, len(ps))
 		for i, p := range ps {
-			out[i] = p.Code
+			out[i] = p.ReferenceNumber
 		}
 
 		return out
@@ -170,7 +229,8 @@ func TestIntegrationList(t *testing.T) {
 	}{
 		{catalogue.Filter{}, []string{"BSB50120", "BSBOPS501"}},
 		{catalogue.Filter{IncludeInactive: true}, []string{"BSB50120", "BSBOPS501", "BSBSS00123"}},
-		{catalogue.Filter{Kind: catalogue.KindUnit}, []string{"BSBOPS501"}},
+		{catalogue.Filter{Kind: catalogue.KindSubject}, []string{"BSBOPS501"}},
+		{catalogue.Filter{Kind: catalogue.KindProgram, IncludeInactive: true}, []string{"BSB50120", "BSBSS00123"}},
 		{catalogue.Filter{Query: "business"}, []string{"BSB50120", "BSBOPS501"}},
 		{catalogue.Filter{Query: "ops5"}, []string{"BSBOPS501"}},
 		// Wildcards are literal: "%" matches only a real percent sign.
@@ -178,7 +238,7 @@ func TestIntegrationList(t *testing.T) {
 		{catalogue.Filter{Query: "%", IncludeInactive: true}, []string{"BSBSS00123"}},
 		{catalogue.Filter{Query: "_"}, []string{}},
 	} {
-		if got := codes(tt.f); !slices.Equal(got, tt.want) {
+		if got := refs(tt.f); !slices.Equal(got, tt.want) {
 			t.Errorf("List(%+v) = %v, want %v", tt.f, got, tt.want)
 		}
 	}
@@ -197,106 +257,125 @@ func TestIntegrationUpdate(t *testing.T) {
 	t.Parallel()
 
 	s, pool := newService(t)
-	p := mustCreate(t, s, "BSBOPS501", "Manage business resources", catalogue.KindUnit)
+	p := mustCreate(t, s, subject("BSBOPS501", "Manage business resources"))
 
-	title := "Manage business resources and budgets"
+	d := p.Details
+	d.Name, d.NominalHours, d.FieldOfEducation = "Manage business resources and budgets", ptr(60), "080301"
 
-	got, err := s.Update(t.Context(), p.ID, catalogue.Changes{Title: &title})
-	if err != nil || got.Title != title || !got.UpdatedAt.After(p.UpdatedAt) {
+	got, err := s.Update(t.Context(), p.ID, d)
+	if err != nil || got.Name != d.Name || *got.NominalHours != 60 || !got.UpdatedAt.After(p.UpdatedAt) {
 		t.Fatalf("Update = %+v, %v", got, err)
 	}
 
 	// The same values again change nothing and record nothing.
-	if _, err := s.Update(t.Context(), p.ID, catalogue.Changes{Title: &title}); err != nil {
+	if _, err := s.Update(t.Context(), p.ID, d); err != nil {
 		t.Fatal(err)
 	}
 
-	want := []string{`record.created ["code", "title", "kind"]`, `record.changed ["title"]`}
+	// Clearing a field is a change.
+	d.FieldOfEducation = ""
+	if got, err := s.Update(t.Context(), p.ID, d); err != nil || got.FieldOfEducation != "" {
+		t.Fatalf("clear = %+v, %v", got, err)
+	}
+
+	want := []string{
+		`record.created ["kind", "reference_number", "name"]`,
+		`record.changed ["name", "nominal_hours", "field_of_education"]`,
+		`record.changed ["field_of_education"]`,
+	}
 	if got := auditOutbox(t, pool, p.ID); !slices.Equal(got, want) {
 		t.Errorf("audit = %q, want %q", got, want)
 	}
 
-	empty := ""
-
 	var verr *catalogue.ValidationError
-	if _, err := s.Update(t.Context(), p.ID, catalogue.Changes{Title: &empty}); !errors.As(err, &verr) {
-		t.Errorf("empty title: error = %v", err)
+
+	bad := d
+	bad.NominalHours = ptr(1501)
+
+	if _, err := s.Update(t.Context(), p.ID, bad); !errors.As(err, &verr) || !strings.Contains(verr.Fields["nominal_hours"], "BRDG00025") {
+		t.Errorf("subject over 1500 hours: error = %v", err)
 	}
 
-	if _, err := s.Update(t.Context(), uuid.Must(uuid.NewV7()), catalogue.Changes{Title: &title}); !errors.Is(err, catalogue.ErrNotFound) {
+	bad = d
+	bad.ProgramType = "other_program"
+
+	if _, err := s.Update(t.Context(), p.ID, bad); !errors.As(err, &verr) {
+		t.Errorf("program type on a subject: error = %v", err)
+	}
+
+	if _, err := s.Update(t.Context(), uuid.Must(uuid.NewV7()), d); !errors.Is(err, catalogue.ErrNotFound) {
 		t.Errorf("unknown product: error = %v", err)
 	}
 }
 
-func TestIntegrationUnits(t *testing.T) {
+func TestIntegrationSubjects(t *testing.T) {
 	t.Parallel()
 
 	s, pool := newService(t)
 	ctx := t.Context()
 
-	qual := mustCreate(t, s, "BSB50120", "Diploma of Business", catalogue.KindQualification)
-	set := mustCreate(t, s, "BSBSS00123", "Entrepreneurship Skill Set", catalogue.KindSkillSet)
-	u1 := mustCreate(t, s, "BSBOPS501", "Manage business resources", catalogue.KindUnit)
-	u2 := mustCreate(t, s, "BSBCRT511", "Develop critical thinking", catalogue.KindUnit)
+	dip := mustCreate(t, s, program("BSB50120", "Diploma of Business"))
+	set := mustCreate(t, s, program("BSBSS00123", "Entrepreneurship Skill Set"))
+	u1 := mustCreate(t, s, subject("BSBOPS501", "Manage business resources"))
+	u2 := mustCreate(t, s, subject("BSBCRT511", "Develop critical thinking"))
 
 	for _, step := range []struct {
-		product, unit uuid.UUID
-		core          bool
+		program, subject uuid.UUID
+		core             bool
 	}{
-		{qual.ID, u1.ID, true},
-		{qual.ID, u2.ID, false},
-		{qual.ID, u2.ID, false}, // unchanged: no event
-		{qual.ID, u2.ID, true},  // elective to core
+		{dip.ID, u1.ID, true},
+		{dip.ID, u2.ID, false},
+		{dip.ID, u2.ID, false}, // unchanged: no event
+		{dip.ID, u2.ID, true},  // elective to core
 		{set.ID, u1.ID, true},
 	} {
-		if err := s.SetUnit(ctx, step.product, step.unit, step.core); err != nil {
-			t.Fatalf("SetUnit error = %v", err)
+		if err := s.SetSubject(ctx, step.program, step.subject, step.core); err != nil {
+			t.Fatalf("SetSubject error = %v", err)
 		}
 	}
 
-	d, err := s.Get(ctx, qual.ID)
-	if err != nil || len(d.Units) != 2 || !d.Units[0].Core || !d.Units[1].Core {
-		t.Fatalf("qualification units = %+v, %v", d.Units, err)
+	d, err := s.Get(ctx, dip.ID)
+	if err != nil || len(d.Subjects) != 2 || !d.Subjects[0].Core || !d.Subjects[1].Core {
+		t.Fatalf("program subjects = %+v, %v", d.Subjects, err)
 	}
 
 	unit, err := s.Get(ctx, u1.ID)
-	if err != nil || len(unit.PartOf) != 2 || unit.PartOf[0].Product.Code != "BSB50120" || len(unit.Units) != 0 {
-		t.Fatalf("unit part of = %+v, %v", unit.PartOf, err)
+	if err != nil || len(unit.PartOf) != 2 || unit.PartOf[0].Product.ReferenceNumber != "BSB50120" || len(unit.Subjects) != 0 {
+		t.Fatalf("subject part of = %+v, %v", unit.PartOf, err)
 	}
 
 	var verr *catalogue.ValidationError
 
 	for name, err := range map[string]error{
-		"unit into a unit":         s.SetUnit(ctx, u1.ID, u2.ID, true),
-		"qualification as a unit":  s.SetUnit(ctx, set.ID, qual.ID, true),
-		"elective in a skill set":  s.SetUnit(ctx, set.ID, u2.ID, false),
-		"unit that does not exist": s.SetUnit(ctx, qual.ID, uuid.Must(uuid.NewV7()), true),
+		"subject into a subject":      s.SetSubject(ctx, u1.ID, u2.ID, true),
+		"program as a subject":        s.SetSubject(ctx, set.ID, dip.ID, true),
+		"subject that does not exist": s.SetSubject(ctx, dip.ID, uuid.Must(uuid.NewV7()), true),
 	} {
 		if !errors.As(err, &verr) {
 			t.Errorf("%s: error = %v, want a validation error", name, err)
 		}
 	}
 
-	if err := s.SetUnit(ctx, uuid.Must(uuid.NewV7()), u1.ID, true); !errors.Is(err, catalogue.ErrNotFound) {
-		t.Errorf("unknown product: error = %v", err)
+	if err := s.SetSubject(ctx, uuid.Must(uuid.NewV7()), u1.ID, true); !errors.Is(err, catalogue.ErrNotFound) {
+		t.Errorf("unknown program: error = %v", err)
 	}
 
-	if err := s.RemoveUnit(ctx, qual.ID, u1.ID); err != nil {
+	if err := s.RemoveSubject(ctx, dip.ID, u1.ID); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := s.RemoveUnit(ctx, qual.ID, u1.ID); !errors.Is(err, catalogue.ErrNotFound) {
+	if err := s.RemoveSubject(ctx, dip.ID, u1.ID); !errors.Is(err, catalogue.ErrNotFound) {
 		t.Errorf("removing twice: error = %v, want ErrNotFound", err)
 	}
 
 	want := []string{
-		`record.created ["code", "title", "kind"]`,
-		`record.changed unit_added ["units"]`,
-		`record.changed unit_added ["units"]`,
-		`record.changed unit_changed ["units"]`,
-		`record.changed unit_removed ["units"]`,
+		`record.created ["kind", "reference_number", "name", "nominal_hours"]`,
+		`record.changed subject_added ["subjects"]`,
+		`record.changed subject_added ["subjects"]`,
+		`record.changed subject_changed ["subjects"]`,
+		`record.changed subject_removed ["subjects"]`,
 	}
-	if got := auditOutbox(t, pool, qual.ID); !slices.Equal(got, want) {
+	if got := auditOutbox(t, pool, dip.ID); !slices.Equal(got, want) {
 		t.Errorf("audit = %q, want %q", got, want)
 	}
 }

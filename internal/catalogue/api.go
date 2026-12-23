@@ -10,7 +10,7 @@ import (
 
 // The JSON operations of the generated API server.
 
-// ListCatalogueProducts lists training products.
+// ListCatalogueProducts lists programs and subjects.
 func (s *Service) ListCatalogueProducts(ctx context.Context, req api.ListCatalogueProductsRequestObject) (api.ListCatalogueProductsResponseObject, error) {
 	products, truncated, err := s.List(ctx, filterFrom(req.Params.Kind, req.Params.Q, req.Params.IncludeInactive))
 
@@ -31,16 +31,18 @@ func (s *Service) ListCatalogueProducts(ctx context.Context, req api.ListCatalog
 	return api.ListCatalogueProducts200JSONResponse(out), nil
 }
 
-// CreateCatalogueProduct adds a training product.
+// CreateCatalogueProduct adds a program or subject.
 func (s *Service) CreateCatalogueProduct(ctx context.Context, req api.CreateCatalogueProductRequestObject) (api.CreateCatalogueProductResponseObject, error) {
-	p, err := s.Create(ctx, NewProduct{Code: req.Body.Code, Title: req.Body.Title, Kind: Kind(req.Body.Kind)})
+	p, err := s.Create(ctx, NewProduct{
+		Kind: Kind(req.Body.Kind), ReferenceNumber: req.Body.ReferenceNumber, Details: detailsFrom(req.Body.Details),
+	})
 
 	var verr *ValidationError
 
 	switch {
 	case errors.As(err, &verr):
 		return api.CreateCatalogueProduct422JSONResponse(validationJSON(verr)), nil
-	case errors.Is(err, ErrCodeTaken):
+	case errors.Is(err, ErrReferenceNumTaken):
 		return api.CreateCatalogueProduct409JSONResponse{Error: err.Error()}, nil
 	case err != nil:
 		return nil, err
@@ -54,8 +56,8 @@ func (s *Service) CreateCatalogueProduct(ctx context.Context, req api.CreateCata
 	}, nil
 }
 
-// GetCatalogueProduct returns a training product with its units, and
-// audits the view.
+// GetCatalogueProduct returns a program or subject with its subjects or
+// programs and its checks, and audits the view.
 func (s *Service) GetCatalogueProduct(ctx context.Context, req api.GetCatalogueProductRequestObject) (api.GetCatalogueProductResponseObject, error) {
 	d, err := s.Get(ctx, req.Id)
 	if errors.Is(err, ErrNotFound) {
@@ -68,23 +70,22 @@ func (s *Service) GetCatalogueProduct(ctx context.Context, req api.GetCatalogueP
 
 	s.recordViewed(ctx, d.ID, "GetCatalogueProduct")
 
+	checks := make([]api.CatalogueCheck, len(d.Checks))
+	for i, c := range d.Checks {
+		checks[i] = api.CatalogueCheck{Rule: c.Rule, Severity: api.CatalogueCheckSeverity(c.Severity), Field: c.Field, Message: c.Message}
+	}
+
 	return api.GetCatalogueProduct200JSONResponse{
-		Product: productJSON(d.Product),
-		Units:   membersJSON(d.Units),
-		PartOf:  membersJSON(d.PartOf),
+		Product:  productJSON(d.Product),
+		Subjects: membersJSON(d.Subjects),
+		PartOf:   membersJSON(d.PartOf),
+		Checks:   checks,
 	}, nil
 }
 
-// UpdateCatalogueProduct changes a training product's title or whether it
-// is offered.
+// UpdateCatalogueProduct replaces a program's or subject's details.
 func (s *Service) UpdateCatalogueProduct(ctx context.Context, req api.UpdateCatalogueProductRequestObject) (api.UpdateCatalogueProductResponseObject, error) {
-	if req.Body.Title == nil && req.Body.Active == nil {
-		return api.UpdateCatalogueProduct422JSONResponse(validationJSON(&ValidationError{
-			Fields: map[string]string{"title": "Give a title or active to change."},
-		})), nil
-	}
-
-	p, err := s.Update(ctx, req.Id, Changes{Title: req.Body.Title, Active: req.Body.Active})
+	p, err := s.Update(ctx, req.Id, detailsFrom(*req.Body))
 
 	var verr *ValidationError
 
@@ -100,38 +101,37 @@ func (s *Service) UpdateCatalogueProduct(ctx context.Context, req api.UpdateCata
 	return api.UpdateCatalogueProduct200JSONResponse(productJSON(p)), nil
 }
 
-// PutCatalogueProductUnit adds a unit to a qualification or skill set, or
-// changes whether it is core.
-func (s *Service) PutCatalogueProductUnit(ctx context.Context, req api.PutCatalogueProductUnitRequestObject) (api.PutCatalogueProductUnitResponseObject, error) {
-	err := s.SetUnit(ctx, req.Id, req.UnitId, req.Body.Core)
+// PutCatalogueProgramSubject adds a subject to a program, or changes
+// whether it is core.
+func (s *Service) PutCatalogueProgramSubject(ctx context.Context, req api.PutCatalogueProgramSubjectRequestObject) (api.PutCatalogueProgramSubjectResponseObject, error) {
+	err := s.SetSubject(ctx, req.Id, req.SubjectId, req.Body.Core)
 
 	var verr *ValidationError
 
 	switch {
 	case errors.As(err, &verr):
-		return api.PutCatalogueProductUnit422JSONResponse(validationJSON(verr)), nil
+		return api.PutCatalogueProgramSubject422JSONResponse(validationJSON(verr)), nil
 	case errors.Is(err, ErrNotFound):
-		return api.PutCatalogueProductUnit404JSONResponse{Error: err.Error()}, nil
+		return api.PutCatalogueProgramSubject404JSONResponse{Error: err.Error()}, nil
 	case err != nil:
 		return nil, err
 	}
 
-	return api.PutCatalogueProductUnit204Response{}, nil
+	return api.PutCatalogueProgramSubject204Response{}, nil
 }
 
-// DeleteCatalogueProductUnit takes a unit out of a qualification or skill
-// set.
-func (s *Service) DeleteCatalogueProductUnit(ctx context.Context, req api.DeleteCatalogueProductUnitRequestObject) (api.DeleteCatalogueProductUnitResponseObject, error) {
-	err := s.RemoveUnit(ctx, req.Id, req.UnitId)
+// DeleteCatalogueProgramSubject takes a subject out of a program.
+func (s *Service) DeleteCatalogueProgramSubject(ctx context.Context, req api.DeleteCatalogueProgramSubjectRequestObject) (api.DeleteCatalogueProgramSubjectResponseObject, error) {
+	err := s.RemoveSubject(ctx, req.Id, req.SubjectId)
 	if errors.Is(err, ErrNotFound) {
-		return api.DeleteCatalogueProductUnit404JSONResponse{Error: "the unit is not part of this training product"}, nil
+		return api.DeleteCatalogueProgramSubject404JSONResponse{Error: "the subject is not part of this program"}, nil
 	}
 
 	if err != nil {
 		return nil, err
 	}
 
-	return api.DeleteCatalogueProductUnit204Response{}, nil
+	return api.DeleteCatalogueProgramSubject204Response{}, nil
 }
 
 func filterFrom(kind *api.CatalogueKind, q *string, includeInactive *bool) Filter {
@@ -152,11 +152,56 @@ func filterFrom(kind *api.CatalogueKind, q *string, includeInactive *bool) Filte
 	return f
 }
 
+func detailsFrom(d api.CatalogueProductDetails) Details {
+	out := Details{Name: d.Name, NominalHours: d.NominalHours, Vocational: d.Vocational, Active: d.Active}
+
+	if d.ProgramType != nil {
+		out.ProgramType = string(*d.ProgramType)
+	}
+
+	if d.LevelOfEducation != nil {
+		out.LevelOfEducation = string(*d.LevelOfEducation)
+	}
+
+	if d.FieldOfEducation != nil {
+		out.FieldOfEducation = *d.FieldOfEducation
+	}
+
+	if d.OccupationIdentifier != nil {
+		out.OccupationIdentifier = *d.OccupationIdentifier
+	}
+
+	return out
+}
+
 func productJSON(p Product) api.CatalogueProduct {
+	d := api.CatalogueProductDetails{
+		Name: p.Name, NominalHours: p.NominalHours, Vocational: p.Vocational, Active: p.Active,
+		FieldOfEducation: optional(p.FieldOfEducation), OccupationIdentifier: optional(p.OccupationIdentifier),
+	}
+
+	if p.ProgramType != "" {
+		t := api.CatalogueProgramType(p.ProgramType)
+		d.ProgramType = &t
+	}
+
+	if p.LevelOfEducation != "" {
+		l := api.CatalogueLevelOfEducation(p.LevelOfEducation)
+		d.LevelOfEducation = &l
+	}
+
 	return api.CatalogueProduct{
-		Id: p.ID, Code: p.Code, Title: p.Title, Kind: api.CatalogueKind(p.Kind), Active: p.Active,
+		Id: p.ID, Kind: api.CatalogueKind(p.Kind), ReferenceNumber: p.ReferenceNumber, Details: d,
 		CreatedAt: p.CreatedAt.UTC(), UpdatedAt: p.UpdatedAt.UTC(),
 	}
+}
+
+func optional(s string) *string {
+	if s == "" {
+		return nil
+	}
+
+	return &s
 }
 
 func membersJSON(ms []Member) []api.CatalogueMember {

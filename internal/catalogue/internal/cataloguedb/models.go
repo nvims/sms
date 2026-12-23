@@ -8,14 +8,21 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type CatalogueTrainingProduct struct {
-	ID        uuid.UUID
-	Code      string
-	Title     string
-	Kind      string
-	Active    bool
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID                   uuid.UUID
+	Kind                 string
+	ReferenceNumber      string
+	Name                 string
+	ProgramType          pgtype.Text
+	LevelOfEducation     pgtype.Text
+	NominalHours         pgtype.Int4
+	FieldOfEducation     pgtype.Text
+	OccupationIdentifier pgtype.Text
+	Vocational           pgtype.Bool
+	Active               bool
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
 }

@@ -24,21 +24,135 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for CatalogueCheckSeverity.
+const (
+	NeededUnlessListed CatalogueCheckSeverity = "needed_unless_listed"
+	Warning            CatalogueCheckSeverity = "warning"
+)
+
+// Valid indicates whether the value is a known member of the CatalogueCheckSeverity enum.
+func (e CatalogueCheckSeverity) Valid() bool {
+	switch e {
+	case NeededUnlessListed:
+		return true
+	case Warning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CatalogueKind.
 const (
-	Qualification CatalogueKind = "qualification"
-	SkillSet      CatalogueKind = "skill_set"
-	Unit          CatalogueKind = "unit"
+	Program CatalogueKind = "program"
+	Subject CatalogueKind = "subject"
 )
 
 // Valid indicates whether the value is a known member of the CatalogueKind enum.
 func (e CatalogueKind) Valid() bool {
 	switch e {
-	case Qualification:
+	case Program:
 		return true
-	case SkillSet:
+	case Subject:
 		return true
-	case Unit:
+	default:
+		return false
+	}
+}
+
+// Defines values for CatalogueLevelOfEducation.
+const (
+	AdvDip           CatalogueLevelOfEducation = "adv_dip"
+	AssocDeg         CatalogueLevelOfEducation = "assoc_deg"
+	BachDegHonours   CatalogueLevelOfEducation = "bach_deg_honours"
+	BachDegPass      CatalogueLevelOfEducation = "bach_deg_pass"
+	BridgingEnabling CatalogueLevelOfEducation = "bridging_enabling"
+	CertI            CatalogueLevelOfEducation = "cert_i"
+	CertIi           CatalogueLevelOfEducation = "cert_ii"
+	CertIii          CatalogueLevelOfEducation = "cert_iii"
+	CertIv           CatalogueLevelOfEducation = "cert_iv"
+	Dip              CatalogueLevelOfEducation = "dip"
+	EduNec           CatalogueLevelOfEducation = "edu_nec"
+	GradCert         CatalogueLevelOfEducation = "grad_cert"
+	GradDip          CatalogueLevelOfEducation = "grad_dip"
+	OtherNonAward    CatalogueLevelOfEducation = "other_non_award"
+	StmtOfAttainment CatalogueLevelOfEducation = "stmt_of_attainment"
+	VocationalDegree CatalogueLevelOfEducation = "vocational_degree"
+	Yr10             CatalogueLevelOfEducation = "yr_10"
+	Yr11             CatalogueLevelOfEducation = "yr_11"
+	Yr12             CatalogueLevelOfEducation = "yr_12"
+)
+
+// Valid indicates whether the value is a known member of the CatalogueLevelOfEducation enum.
+func (e CatalogueLevelOfEducation) Valid() bool {
+	switch e {
+	case AdvDip:
+		return true
+	case AssocDeg:
+		return true
+	case BachDegHonours:
+		return true
+	case BachDegPass:
+		return true
+	case BridgingEnabling:
+		return true
+	case CertI:
+		return true
+	case CertIi:
+		return true
+	case CertIii:
+		return true
+	case CertIv:
+		return true
+	case Dip:
+		return true
+	case EduNec:
+		return true
+	case GradCert:
+		return true
+	case GradDip:
+		return true
+	case OtherNonAward:
+		return true
+	case StmtOfAttainment:
+		return true
+	case VocationalDegree:
+		return true
+	case Yr10:
+		return true
+	case Yr11:
+		return true
+	case Yr12:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CatalogueProgramType.
+const (
+	HigherQualSelfAcc     CatalogueProgramType = "higher_qual_self_acc"
+	JurisdictionalRecProg CatalogueProgramType = "jurisdictional_rec_prog"
+	NatAccreditedQual     CatalogueProgramType = "nat_accredited_qual"
+	NatCourseSelfManAcc   CatalogueProgramType = "nat_course_self_man_acc"
+	NatRecSkillSet        CatalogueProgramType = "nat_rec_skill_set"
+	OtherProgram          CatalogueProgramType = "other_program"
+)
+
+// Valid indicates whether the value is a known member of the CatalogueProgramType enum.
+func (e CatalogueProgramType) Valid() bool {
+	switch e {
+	case HigherQualSelfAcc:
+		return true
+	case JurisdictionalRecProg:
+		return true
+	case NatAccreditedQual:
+		return true
+	case NatCourseSelfManAcc:
+		return true
+	case NatRecSkillSet:
+		return true
+	case OtherProgram:
 		return true
 	default:
 		return false
@@ -111,63 +225,127 @@ func (e GetBreakGlassAssetParamsName) Valid() bool {
 	}
 }
 
-// CatalogueEditForm defines model for CatalogueEditForm.
-type CatalogueEditForm struct {
-	// Active Present (any value) when the checkbox is ticked.
-	Active *string `json:"active,omitempty"`
-	Title  string  `json:"title"`
+// CatalogueCheck Something to review before reporting to STARS.
+type CatalogueCheck struct {
+	Field   string `json:"field"`
+	Message string `json:"message"`
+
+	// Rule The VET Information Standard rule, such as BRDG00090.
+	Rule string `json:"rule"`
+
+	// Severity warning - a STARS warning or data quality rule.
+	// needed_unless_listed - required unless training.gov.au (or, for a
+	// subject's hours, NCVER's list of agreed hours) supplies it.
+	Severity CatalogueCheckSeverity `json:"severity"`
 }
 
-// CatalogueKind defines model for CatalogueKind.
+// CatalogueCheckSeverity warning - a STARS warning or data quality rule.
+// needed_unless_listed - required unless training.gov.au (or, for a
+// subject's hours, NCVER's list of agreed hours) supplies it.
+type CatalogueCheckSeverity string
+
+// CatalogueKind A program (qualification, course or skill set) or a subject (unit of competency, accredited unit or module).
 type CatalogueKind string
+
+// CatalogueLevelOfEducation Program level of education (DEPR0003), from ASCED.
+type CatalogueLevelOfEducation string
 
 // CatalogueMember defines model for CatalogueMember.
 type CatalogueMember struct {
-	// Core False for an elective unit of a qualification.
+	// Core False for an elective.
 	Core    bool             `json:"core"`
 	Product CatalogueProduct `json:"product"`
 }
 
 // CatalogueNewProduct defines model for CatalogueNewProduct.
 type CatalogueNewProduct struct {
-	Code  string        `json:"code"`
-	Kind  CatalogueKind `json:"kind"`
-	Title string        `json:"title"`
-}
+	// Details The details staff maintain. Fields left out are not recorded.
+	// program_type, level_of_education and occupation_identifier apply to
+	// programs only. Elements are named after the VET Information Standard.
+	Details CatalogueProductDetails `json:"details"`
 
-// CatalogueNewProductForm defines model for CatalogueNewProductForm.
-type CatalogueNewProductForm struct {
-	Code  string `json:"code"`
-	Kind  string `json:"kind"`
-	Title string `json:"title"`
+	// Kind A program (qualification, course or skill set) or a subject (unit of competency, accredited unit or module).
+	Kind CatalogueKind `json:"kind"`
+
+	// ReferenceNumber Program or subject reference number (DEPR0011), 1 to 25 letters and digits.
+	ReferenceNumber string `json:"reference_number"`
 }
 
 // CatalogueProduct defines model for CatalogueProduct.
 type CatalogueProduct struct {
-	// Active False once the RTO no longer offers it. Products are never deleted.
-	Active    bool               `json:"active"`
-	Code      string             `json:"code"`
-	CreatedAt time.Time          `json:"created_at"`
-	Id        openapi_types.UUID `json:"id"`
-	Kind      CatalogueKind      `json:"kind"`
-	Title     string             `json:"title"`
-	UpdatedAt time.Time          `json:"updated_at"`
-}
+	CreatedAt time.Time `json:"created_at"`
 
-// CatalogueProductChanges defines model for CatalogueProductChanges.
-type CatalogueProductChanges struct {
-	Active *bool   `json:"active,omitempty"`
-	Title  *string `json:"title,omitempty"`
+	// Details The details staff maintain. Fields left out are not recorded.
+	// program_type, level_of_education and occupation_identifier apply to
+	// programs only. Elements are named after the VET Information Standard.
+	Details CatalogueProductDetails `json:"details"`
+
+	// Id Program UID (DEPR0023) or Subject UID (DEPR0027). Never changes.
+	Id openapi_types.UUID `json:"id"`
+
+	// Kind A program (qualification, course or skill set) or a subject (unit of competency, accredited unit or module).
+	Kind CatalogueKind `json:"kind"`
+
+	// ReferenceNumber Program or subject reference number (DEPR0011), as entered. Never changes.
+	ReferenceNumber string    `json:"reference_number"`
+	UpdatedAt       time.Time `json:"updated_at"`
 }
 
 // CatalogueProductDetail defines model for CatalogueProductDetail.
 type CatalogueProductDetail struct {
-	// PartOf For a unit, the qualifications and skill sets that include it.
+	Checks []CatalogueCheck `json:"checks"`
+
+	// PartOf For a subject, the programs that include it.
 	PartOf  []CatalogueMember `json:"part_of"`
 	Product CatalogueProduct  `json:"product"`
 
-	// Units For a qualification or skill set, its units. Empty for a unit.
-	Units []CatalogueMember `json:"units"`
+	// Subjects For a program, its subjects. Empty for a subject.
+	Subjects []CatalogueMember `json:"subjects"`
+}
+
+// CatalogueProductDetails The details staff maintain. Fields left out are not recorded.
+// program_type, level_of_education and occupation_identifier apply to
+// programs only. Elements are named after the VET Information Standard.
+type CatalogueProductDetails struct {
+	// Active False once the RTO no longer offers it. Products are never deleted.
+	Active bool `json:"active"`
+
+	// FieldOfEducation Program (4 digits, DEPR0004) or subject (6 digits, DEPR0002) field of education code.
+	FieldOfEducation *string `json:"field_of_education,omitempty"`
+
+	// LevelOfEducation Program level of education (DEPR0003), from ASCED.
+	LevelOfEducation *CatalogueLevelOfEducation `json:"level_of_education,omitempty"`
+
+	// Name Program or subject name (DEPR0009).
+	Name string `json:"name"`
+
+	// NominalHours Nominal hours (DEPR0005). Required for a program; at most 6000 for a program and 1500 for a subject.
+	NominalHours *int `json:"nominal_hours,omitempty"`
+
+	// OccupationIdentifier Occupation identifier (DEPR0001) - an OSCA code, GEN19, GEN20 or NONVET.
+	OccupationIdentifier *string `json:"occupation_identifier,omitempty"`
+
+	// ProgramType Program type (DEPR0015).
+	ProgramType *CatalogueProgramType `json:"program_type,omitempty"`
+
+	// Vocational Vocational education indicator (DEPR0022).
+	Vocational *bool `json:"vocational,omitempty"`
+}
+
+// CatalogueProductForm The add and edit forms. kind and reference_number are read only when
+// adding. Blank fields are not recorded. vocational is yes, no or
+// blank; active is present when ticked (edit only).
+type CatalogueProductForm struct {
+	Active               *string `json:"active,omitempty"`
+	FieldOfEducation     *string `json:"field_of_education,omitempty"`
+	Kind                 *string `json:"kind,omitempty"`
+	LevelOfEducation     *string `json:"level_of_education,omitempty"`
+	Name                 string  `json:"name"`
+	NominalHours         *string `json:"nominal_hours,omitempty"`
+	OccupationIdentifier *string `json:"occupation_identifier,omitempty"`
+	ProgramType          *string `json:"program_type,omitempty"`
+	ReferenceNumber      *string `json:"reference_number,omitempty"`
+	Vocational           *string `json:"vocational,omitempty"`
 }
 
 // CatalogueProductList defines model for CatalogueProductList.
@@ -178,16 +356,19 @@ type CatalogueProductList struct {
 	Truncated bool `json:"truncated"`
 }
 
-// CatalogueUnitForm defines model for CatalogueUnitForm.
-type CatalogueUnitForm struct {
-	// Core core or elective.
-	Core     *string `json:"core,omitempty"`
-	UnitCode string  `json:"unit_code"`
+// CatalogueProgramSubject defines model for CatalogueProgramSubject.
+type CatalogueProgramSubject struct {
+	Core bool `json:"core"`
 }
 
-// CatalogueUnitMembership defines model for CatalogueUnitMembership.
-type CatalogueUnitMembership struct {
-	Core bool `json:"core"`
+// CatalogueProgramType Program type (DEPR0015).
+type CatalogueProgramType string
+
+// CatalogueSubjectForm defines model for CatalogueSubjectForm.
+type CatalogueSubjectForm struct {
+	// Core core or elective.
+	Core                   *string `json:"core,omitempty"`
+	SubjectReferenceNumber string  `json:"subject_reference_number"`
 }
 
 // Error defines model for Error.
@@ -249,14 +430,14 @@ type CatalogueProductID = openapi_types.UUID
 // CatalogueQuery defines model for CatalogueQuery.
 type CatalogueQuery = string
 
-// CatalogueUnitID defines model for CatalogueUnitID.
-type CatalogueUnitID = openapi_types.UUID
+// CatalogueSubjectID defines model for CatalogueSubjectID.
+type CatalogueSubjectID = openapi_types.UUID
 
 // ListCatalogueProductsParams defines parameters for ListCatalogueProducts.
 type ListCatalogueProductsParams struct {
 	Kind *CatalogueKind `form:"kind,omitempty" json:"kind,omitempty"`
 
-	// Q Part of a code or title, case ignored.
+	// Q Part of a reference number or name, case ignored.
 	Q *CatalogueQuery `form:"q,omitempty" json:"q,omitempty"`
 
 	// IncludeInactive Also list products the RTO no longer offers.
@@ -301,21 +482,26 @@ type PostBreakGlassLoginFinishParams struct {
 type GetCataloguePageParams struct {
 	Kind *CatalogueKind `form:"kind,omitempty" json:"kind,omitempty"`
 
-	// Q Part of a code or title, case ignored.
+	// Q Part of a reference number or name, case ignored.
 	Q *CatalogueQuery `form:"q,omitempty" json:"q,omitempty"`
 
 	// IncludeInactive Also list products the RTO no longer offers.
 	IncludeInactive *CatalogueIncludeInactive `form:"include_inactive,omitempty" json:"include_inactive,omitempty"`
 }
 
+// GetCatalogueNewPageParams defines parameters for GetCatalogueNewPage.
+type GetCatalogueNewPageParams struct {
+	Kind *CatalogueKind `form:"kind,omitempty" json:"kind,omitempty"`
+}
+
 // CreateCatalogueProductJSONRequestBody defines body for CreateCatalogueProduct for application/json ContentType.
 type CreateCatalogueProductJSONRequestBody = CatalogueNewProduct
 
 // UpdateCatalogueProductJSONRequestBody defines body for UpdateCatalogueProduct for application/json ContentType.
-type UpdateCatalogueProductJSONRequestBody = CatalogueProductChanges
+type UpdateCatalogueProductJSONRequestBody = CatalogueProductDetails
 
-// PutCatalogueProductUnitJSONRequestBody defines body for PutCatalogueProductUnit for application/json ContentType.
-type PutCatalogueProductUnitJSONRequestBody = CatalogueUnitMembership
+// PutCatalogueProgramSubjectJSONRequestBody defines body for PutCatalogueProgramSubject for application/json ContentType.
+type PutCatalogueProgramSubjectJSONRequestBody = CatalogueProgramSubject
 
 // PostBreakGlassEnrolFinishJSONRequestBody defines body for PostBreakGlassEnrolFinish for application/json ContentType.
 type PostBreakGlassEnrolFinishJSONRequestBody = WebAuthnCredential
@@ -327,37 +513,37 @@ type PostBreakGlassEnrolOptionsJSONRequestBody PostBreakGlassEnrolOptionsJSONBod
 type PostBreakGlassLoginFinishJSONRequestBody = WebAuthnCredential
 
 // PostCatalogueNewPageFormdataRequestBody defines body for PostCatalogueNewPage for application/x-www-form-urlencoded ContentType.
-type PostCatalogueNewPageFormdataRequestBody = CatalogueNewProductForm
+type PostCatalogueNewPageFormdataRequestBody = CatalogueProductForm
 
 // PostCatalogueEditPageFormdataRequestBody defines body for PostCatalogueEditPage for application/x-www-form-urlencoded ContentType.
-type PostCatalogueEditPageFormdataRequestBody = CatalogueEditForm
+type PostCatalogueEditPageFormdataRequestBody = CatalogueProductForm
 
-// PostCatalogueUnitPageFormdataRequestBody defines body for PostCatalogueUnitPage for application/x-www-form-urlencoded ContentType.
-type PostCatalogueUnitPageFormdataRequestBody = CatalogueUnitForm
+// PostCatalogueSubjectPageFormdataRequestBody defines body for PostCatalogueSubjectPage for application/x-www-form-urlencoded ContentType.
+type PostCatalogueSubjectPageFormdataRequestBody = CatalogueSubjectForm
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetHome Home page
 	// (GET /)
 	GetHome(w http.ResponseWriter, r *http.Request)
-	// ListCatalogueProducts List training products
+	// ListCatalogueProducts List programs and subjects
 	// (GET /api/catalogue/products)
 	ListCatalogueProducts(w http.ResponseWriter, r *http.Request, params ListCatalogueProductsParams)
-	// CreateCatalogueProduct Add a training product
+	// CreateCatalogueProduct Add a program or subject
 	// (POST /api/catalogue/products)
 	CreateCatalogueProduct(w http.ResponseWriter, r *http.Request)
-	// GetCatalogueProduct A training product with its units
+	// GetCatalogueProduct A program or subject, with its subjects or programs and its checks
 	// (GET /api/catalogue/products/{id})
 	GetCatalogueProduct(w http.ResponseWriter, r *http.Request, id CatalogueProductID)
-	// UpdateCatalogueProduct Change a training product's title or whether it is offered
-	// (PATCH /api/catalogue/products/{id})
+	// UpdateCatalogueProduct Replace a program's or subject's details
+	// (PUT /api/catalogue/products/{id})
 	UpdateCatalogueProduct(w http.ResponseWriter, r *http.Request, id CatalogueProductID)
-	// DeleteCatalogueProductUnit Take a unit out of a qualification or skill set
-	// (DELETE /api/catalogue/products/{id}/units/{unitId})
-	DeleteCatalogueProductUnit(w http.ResponseWriter, r *http.Request, id CatalogueProductID, unitId CatalogueUnitID)
-	// PutCatalogueProductUnit Add a unit to a qualification or skill set, or change whether it is core
-	// (PUT /api/catalogue/products/{id}/units/{unitId})
-	PutCatalogueProductUnit(w http.ResponseWriter, r *http.Request, id CatalogueProductID, unitId CatalogueUnitID)
+	// DeleteCatalogueProgramSubject Take a subject out of a program
+	// (DELETE /api/catalogue/products/{id}/subjects/{subjectId})
+	DeleteCatalogueProgramSubject(w http.ResponseWriter, r *http.Request, id CatalogueProductID, subjectId CatalogueSubjectID)
+	// PutCatalogueProgramSubject Add a subject to a program, or change whether it is core
+	// (PUT /api/catalogue/products/{id}/subjects/{subjectId})
+	PutCatalogueProgramSubject(w http.ResponseWriter, r *http.Request, id CatalogueProductID, subjectId CatalogueSubjectID)
 	// GetAsset The shared stylesheet and script used by every page
 	// (GET /assets/{name})
 	GetAsset(w http.ResponseWriter, r *http.Request, name GetAssetParamsName)
@@ -394,27 +580,27 @@ type ServerInterface interface {
 	// GetCataloguePage Catalogue page
 	// (GET /catalogue)
 	GetCataloguePage(w http.ResponseWriter, r *http.Request, params GetCataloguePageParams)
-	// GetCatalogueNewPage Form to add a training product
+	// GetCatalogueNewPage Form to add a program or subject
 	// (GET /catalogue/new)
-	GetCatalogueNewPage(w http.ResponseWriter, r *http.Request)
-	// PostCatalogueNewPage Add a training product from the form
+	GetCatalogueNewPage(w http.ResponseWriter, r *http.Request, params GetCatalogueNewPageParams)
+	// PostCatalogueNewPage Add a program or subject from the form
 	// (POST /catalogue/new)
 	PostCatalogueNewPage(w http.ResponseWriter, r *http.Request)
-	// GetCatalogueProductPage A training product's page
+	// GetCatalogueProductPage A program's or subject's page
 	// (GET /catalogue/{id})
 	GetCatalogueProductPage(w http.ResponseWriter, r *http.Request, id CatalogueProductID)
-	// GetCatalogueEditPage Form to change a training product
+	// GetCatalogueEditPage Form to change a program or subject
 	// (GET /catalogue/{id}/edit)
 	GetCatalogueEditPage(w http.ResponseWriter, r *http.Request, id CatalogueProductID)
-	// PostCatalogueEditPage Change a training product from the form
+	// PostCatalogueEditPage Change a program or subject from the form
 	// (POST /catalogue/{id}/edit)
 	PostCatalogueEditPage(w http.ResponseWriter, r *http.Request, id CatalogueProductID)
-	// PostCatalogueUnitPage Add a unit, by code, to a qualification or skill set from the form
-	// (POST /catalogue/{id}/units)
-	PostCatalogueUnitPage(w http.ResponseWriter, r *http.Request, id CatalogueProductID)
-	// PostCatalogueUnitRemovePage Take a unit out of a qualification or skill set from the form
-	// (POST /catalogue/{id}/units/{unitId}/remove)
-	PostCatalogueUnitRemovePage(w http.ResponseWriter, r *http.Request, id CatalogueProductID, unitId CatalogueUnitID)
+	// PostCatalogueSubjectPage Add a subject, by reference number, to a program from the form
+	// (POST /catalogue/{id}/subjects)
+	PostCatalogueSubjectPage(w http.ResponseWriter, r *http.Request, id CatalogueProductID)
+	// PostCatalogueSubjectRemovePage Take a subject out of a program from the form
+	// (POST /catalogue/{id}/subjects/{subjectId}/remove)
+	PostCatalogueSubjectRemovePage(w http.ResponseWriter, r *http.Request, id CatalogueProductID, subjectId CatalogueSubjectID)
 	// GetHealthz Liveness probe
 	// (GET /healthz)
 	GetHealthz(w http.ResponseWriter, r *http.Request)
@@ -574,8 +760,8 @@ func (siw *ServerInterfaceWrapper) UpdateCatalogueProduct(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
-// DeleteCatalogueProductUnit operation middleware
-func (siw *ServerInterfaceWrapper) DeleteCatalogueProductUnit(w http.ResponseWriter, r *http.Request) {
+// DeleteCatalogueProgramSubject operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCatalogueProgramSubject(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -589,17 +775,17 @@ func (siw *ServerInterfaceWrapper) DeleteCatalogueProductUnit(w http.ResponseWri
 		return
 	}
 
-	// ------------- Path parameter "unitId" -------------
-	var unitId CatalogueUnitID
+	// ------------- Path parameter "subjectId" -------------
+	var subjectId CatalogueSubjectID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "unitId", r.PathValue("unitId"), &unitId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "subjectId", r.PathValue("subjectId"), &subjectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unitId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subjectId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteCatalogueProductUnit(w, r, id, unitId)
+		siw.Handler.DeleteCatalogueProgramSubject(w, r, id, subjectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -609,8 +795,8 @@ func (siw *ServerInterfaceWrapper) DeleteCatalogueProductUnit(w http.ResponseWri
 	handler.ServeHTTP(w, r)
 }
 
-// PutCatalogueProductUnit operation middleware
-func (siw *ServerInterfaceWrapper) PutCatalogueProductUnit(w http.ResponseWriter, r *http.Request) {
+// PutCatalogueProgramSubject operation middleware
+func (siw *ServerInterfaceWrapper) PutCatalogueProgramSubject(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -624,17 +810,17 @@ func (siw *ServerInterfaceWrapper) PutCatalogueProductUnit(w http.ResponseWriter
 		return
 	}
 
-	// ------------- Path parameter "unitId" -------------
-	var unitId CatalogueUnitID
+	// ------------- Path parameter "subjectId" -------------
+	var subjectId CatalogueSubjectID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "unitId", r.PathValue("unitId"), &unitId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "subjectId", r.PathValue("subjectId"), &subjectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unitId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subjectId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PutCatalogueProductUnit(w, r, id, unitId)
+		siw.Handler.PutCatalogueProgramSubject(w, r, id, subjectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1007,8 +1193,27 @@ func (siw *ServerInterfaceWrapper) GetCataloguePage(w http.ResponseWriter, r *ht
 // GetCatalogueNewPage operation middleware
 func (siw *ServerInterfaceWrapper) GetCatalogueNewPage(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetCatalogueNewPageParams
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetCatalogueNewPage(w, r)
+		siw.Handler.GetCatalogueNewPage(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1110,8 +1315,8 @@ func (siw *ServerInterfaceWrapper) PostCatalogueEditPage(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
-// PostCatalogueUnitPage operation middleware
-func (siw *ServerInterfaceWrapper) PostCatalogueUnitPage(w http.ResponseWriter, r *http.Request) {
+// PostCatalogueSubjectPage operation middleware
+func (siw *ServerInterfaceWrapper) PostCatalogueSubjectPage(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -1126,7 +1331,7 @@ func (siw *ServerInterfaceWrapper) PostCatalogueUnitPage(w http.ResponseWriter, 
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PostCatalogueUnitPage(w, r, id)
+		siw.Handler.PostCatalogueSubjectPage(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1136,8 +1341,8 @@ func (siw *ServerInterfaceWrapper) PostCatalogueUnitPage(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
-// PostCatalogueUnitRemovePage operation middleware
-func (siw *ServerInterfaceWrapper) PostCatalogueUnitRemovePage(w http.ResponseWriter, r *http.Request) {
+// PostCatalogueSubjectRemovePage operation middleware
+func (siw *ServerInterfaceWrapper) PostCatalogueSubjectRemovePage(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -1151,17 +1356,17 @@ func (siw *ServerInterfaceWrapper) PostCatalogueUnitRemovePage(w http.ResponseWr
 		return
 	}
 
-	// ------------- Path parameter "unitId" -------------
-	var unitId CatalogueUnitID
+	// ------------- Path parameter "subjectId" -------------
+	var subjectId CatalogueSubjectID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "unitId", r.PathValue("unitId"), &unitId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "subjectId", r.PathValue("subjectId"), &subjectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unitId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subjectId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PostCatalogueUnitRemovePage(w, r, id, unitId)
+		siw.Handler.PostCatalogueSubjectRemovePage(w, r, id, subjectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1351,17 +1556,17 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/catalogue/products", wrapper.ListCatalogueProducts)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/catalogue/products", wrapper.CreateCatalogueProduct)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/catalogue/products/{id}", wrapper.GetCatalogueProduct)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/catalogue/products/{id}", wrapper.UpdateCatalogueProduct)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/catalogue/products/{id}/units/{unitId}", wrapper.DeleteCatalogueProductUnit)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/catalogue/products/{id}/units/{unitId}", wrapper.PutCatalogueProductUnit)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/catalogue/products/{id}", wrapper.UpdateCatalogueProduct)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/catalogue/products/{id}/subjects/{subjectId}", wrapper.DeleteCatalogueProgramSubject)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/catalogue/products/{id}/subjects/{subjectId}", wrapper.PutCatalogueProgramSubject)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/catalogue", wrapper.GetCataloguePage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/catalogue/new", wrapper.GetCatalogueNewPage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/catalogue/new", wrapper.PostCatalogueNewPage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/catalogue/{id}", wrapper.GetCatalogueProductPage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/catalogue/{id}/edit", wrapper.GetCatalogueEditPage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/catalogue/{id}/edit", wrapper.PostCatalogueEditPage)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/catalogue/{id}/units", wrapper.PostCatalogueUnitPage)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/catalogue/{id}/units/{unitId}/remove", wrapper.PostCatalogueUnitRemovePage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/catalogue/{id}/subjects", wrapper.PostCatalogueSubjectPage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/catalogue/{id}/subjects/{subjectId}/remove", wrapper.PostCatalogueSubjectRemovePage)
 
 	return m
 }
@@ -1589,26 +1794,26 @@ func (response UpdateCatalogueProduct422JSONResponse) VisitUpdateCatalogueProduc
 	return err
 }
 
-type DeleteCatalogueProductUnitRequestObject struct {
-	Id     CatalogueProductID `json:"id"`
-	UnitId CatalogueUnitID    `json:"unitId"`
+type DeleteCatalogueProgramSubjectRequestObject struct {
+	Id        CatalogueProductID `json:"id"`
+	SubjectId CatalogueSubjectID `json:"subjectId"`
 }
 
-type DeleteCatalogueProductUnitResponseObject interface {
-	VisitDeleteCatalogueProductUnitResponse(w http.ResponseWriter) error
+type DeleteCatalogueProgramSubjectResponseObject interface {
+	VisitDeleteCatalogueProgramSubjectResponse(w http.ResponseWriter) error
 }
 
-type DeleteCatalogueProductUnit204Response struct {
+type DeleteCatalogueProgramSubject204Response struct {
 }
 
-func (response DeleteCatalogueProductUnit204Response) VisitDeleteCatalogueProductUnitResponse(w http.ResponseWriter) error {
+func (response DeleteCatalogueProgramSubject204Response) VisitDeleteCatalogueProgramSubjectResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
 
-type DeleteCatalogueProductUnit404JSONResponse Error
+type DeleteCatalogueProgramSubject404JSONResponse Error
 
-func (response DeleteCatalogueProductUnit404JSONResponse) VisitDeleteCatalogueProductUnitResponse(w http.ResponseWriter) error {
+func (response DeleteCatalogueProgramSubject404JSONResponse) VisitDeleteCatalogueProgramSubjectResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -1620,27 +1825,27 @@ func (response DeleteCatalogueProductUnit404JSONResponse) VisitDeleteCataloguePr
 	return err
 }
 
-type PutCatalogueProductUnitRequestObject struct {
-	Id     CatalogueProductID `json:"id"`
-	UnitId CatalogueUnitID    `json:"unitId"`
-	Body   *PutCatalogueProductUnitJSONRequestBody
+type PutCatalogueProgramSubjectRequestObject struct {
+	Id        CatalogueProductID `json:"id"`
+	SubjectId CatalogueSubjectID `json:"subjectId"`
+	Body      *PutCatalogueProgramSubjectJSONRequestBody
 }
 
-type PutCatalogueProductUnitResponseObject interface {
-	VisitPutCatalogueProductUnitResponse(w http.ResponseWriter) error
+type PutCatalogueProgramSubjectResponseObject interface {
+	VisitPutCatalogueProgramSubjectResponse(w http.ResponseWriter) error
 }
 
-type PutCatalogueProductUnit204Response struct {
+type PutCatalogueProgramSubject204Response struct {
 }
 
-func (response PutCatalogueProductUnit204Response) VisitPutCatalogueProductUnitResponse(w http.ResponseWriter) error {
+func (response PutCatalogueProgramSubject204Response) VisitPutCatalogueProgramSubjectResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
 
-type PutCatalogueProductUnit404JSONResponse Error
+type PutCatalogueProgramSubject404JSONResponse Error
 
-func (response PutCatalogueProductUnit404JSONResponse) VisitPutCatalogueProductUnitResponse(w http.ResponseWriter) error {
+func (response PutCatalogueProgramSubject404JSONResponse) VisitPutCatalogueProgramSubjectResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -1652,9 +1857,9 @@ func (response PutCatalogueProductUnit404JSONResponse) VisitPutCatalogueProductU
 	return err
 }
 
-type PutCatalogueProductUnit422JSONResponse ValidationError
+type PutCatalogueProgramSubject422JSONResponse ValidationError
 
-func (response PutCatalogueProductUnit422JSONResponse) VisitPutCatalogueProductUnitResponse(w http.ResponseWriter) error {
+func (response PutCatalogueProgramSubject422JSONResponse) VisitPutCatalogueProgramSubjectResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -2347,6 +2552,7 @@ func (response GetCataloguePage200TexthtmlResponse) VisitGetCataloguePageRespons
 }
 
 type GetCatalogueNewPageRequestObject struct {
+	Params GetCatalogueNewPageParams
 }
 
 type GetCatalogueNewPageResponseObject interface {
@@ -2590,24 +2796,24 @@ func (response PostCatalogueEditPage422TexthtmlResponse) VisitPostCatalogueEditP
 	return err
 }
 
-type PostCatalogueUnitPageRequestObject struct {
+type PostCatalogueSubjectPageRequestObject struct {
 	Id   CatalogueProductID `json:"id"`
-	Body *PostCatalogueUnitPageFormdataRequestBody
+	Body *PostCatalogueSubjectPageFormdataRequestBody
 }
 
-type PostCatalogueUnitPageResponseObject interface {
-	VisitPostCatalogueUnitPageResponse(w http.ResponseWriter) error
+type PostCatalogueSubjectPageResponseObject interface {
+	VisitPostCatalogueSubjectPageResponse(w http.ResponseWriter) error
 }
 
-type PostCatalogueUnitPage303ResponseHeaders struct {
+type PostCatalogueSubjectPage303ResponseHeaders struct {
 	Location *string
 }
 
-type PostCatalogueUnitPage303Response struct {
-	Headers PostCatalogueUnitPage303ResponseHeaders
+type PostCatalogueSubjectPage303Response struct {
+	Headers PostCatalogueSubjectPage303ResponseHeaders
 }
 
-func (response PostCatalogueUnitPage303Response) VisitPostCatalogueUnitPageResponse(w http.ResponseWriter) error {
+func (response PostCatalogueSubjectPage303Response) VisitPostCatalogueSubjectPageResponse(w http.ResponseWriter) error {
 	if response.Headers.Location != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -2621,12 +2827,12 @@ func (response PostCatalogueUnitPage303Response) VisitPostCatalogueUnitPageRespo
 	return nil
 }
 
-type PostCatalogueUnitPage404TexthtmlResponse struct {
+type PostCatalogueSubjectPage404TexthtmlResponse struct {
 	Body          io.Reader
 	ContentLength int64
 }
 
-func (response PostCatalogueUnitPage404TexthtmlResponse) VisitPostCatalogueUnitPageResponse(w http.ResponseWriter) error {
+func (response PostCatalogueSubjectPage404TexthtmlResponse) VisitPostCatalogueSubjectPageResponse(w http.ResponseWriter) error {
 
 	w.Header().Set("Content-Type", "text/html")
 	if response.ContentLength != 0 {
@@ -2641,12 +2847,12 @@ func (response PostCatalogueUnitPage404TexthtmlResponse) VisitPostCatalogueUnitP
 	return err
 }
 
-type PostCatalogueUnitPage422TexthtmlResponse struct {
+type PostCatalogueSubjectPage422TexthtmlResponse struct {
 	Body          io.Reader
 	ContentLength int64
 }
 
-func (response PostCatalogueUnitPage422TexthtmlResponse) VisitPostCatalogueUnitPageResponse(w http.ResponseWriter) error {
+func (response PostCatalogueSubjectPage422TexthtmlResponse) VisitPostCatalogueSubjectPageResponse(w http.ResponseWriter) error {
 
 	w.Header().Set("Content-Type", "text/html")
 	if response.ContentLength != 0 {
@@ -2661,24 +2867,24 @@ func (response PostCatalogueUnitPage422TexthtmlResponse) VisitPostCatalogueUnitP
 	return err
 }
 
-type PostCatalogueUnitRemovePageRequestObject struct {
-	Id     CatalogueProductID `json:"id"`
-	UnitId CatalogueUnitID    `json:"unitId"`
+type PostCatalogueSubjectRemovePageRequestObject struct {
+	Id        CatalogueProductID `json:"id"`
+	SubjectId CatalogueSubjectID `json:"subjectId"`
 }
 
-type PostCatalogueUnitRemovePageResponseObject interface {
-	VisitPostCatalogueUnitRemovePageResponse(w http.ResponseWriter) error
+type PostCatalogueSubjectRemovePageResponseObject interface {
+	VisitPostCatalogueSubjectRemovePageResponse(w http.ResponseWriter) error
 }
 
-type PostCatalogueUnitRemovePage303ResponseHeaders struct {
+type PostCatalogueSubjectRemovePage303ResponseHeaders struct {
 	Location *string
 }
 
-type PostCatalogueUnitRemovePage303Response struct {
-	Headers PostCatalogueUnitRemovePage303ResponseHeaders
+type PostCatalogueSubjectRemovePage303Response struct {
+	Headers PostCatalogueSubjectRemovePage303ResponseHeaders
 }
 
-func (response PostCatalogueUnitRemovePage303Response) VisitPostCatalogueUnitRemovePageResponse(w http.ResponseWriter) error {
+func (response PostCatalogueSubjectRemovePage303Response) VisitPostCatalogueSubjectRemovePageResponse(w http.ResponseWriter) error {
 	if response.Headers.Location != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -2692,12 +2898,12 @@ func (response PostCatalogueUnitRemovePage303Response) VisitPostCatalogueUnitRem
 	return nil
 }
 
-type PostCatalogueUnitRemovePage404TexthtmlResponse struct {
+type PostCatalogueSubjectRemovePage404TexthtmlResponse struct {
 	Body          io.Reader
 	ContentLength int64
 }
 
-func (response PostCatalogueUnitRemovePage404TexthtmlResponse) VisitPostCatalogueUnitRemovePageResponse(w http.ResponseWriter) error {
+func (response PostCatalogueSubjectRemovePage404TexthtmlResponse) VisitPostCatalogueSubjectRemovePageResponse(w http.ResponseWriter) error {
 
 	w.Header().Set("Content-Type", "text/html")
 	if response.ContentLength != 0 {
@@ -2794,24 +3000,24 @@ type StrictServerInterface interface {
 	// GetHome Home page
 	// (GET /)
 	GetHome(ctx context.Context, request GetHomeRequestObject) (GetHomeResponseObject, error)
-	// ListCatalogueProducts List training products
+	// ListCatalogueProducts List programs and subjects
 	// (GET /api/catalogue/products)
 	ListCatalogueProducts(ctx context.Context, request ListCatalogueProductsRequestObject) (ListCatalogueProductsResponseObject, error)
-	// CreateCatalogueProduct Add a training product
+	// CreateCatalogueProduct Add a program or subject
 	// (POST /api/catalogue/products)
 	CreateCatalogueProduct(ctx context.Context, request CreateCatalogueProductRequestObject) (CreateCatalogueProductResponseObject, error)
-	// GetCatalogueProduct A training product with its units
+	// GetCatalogueProduct A program or subject, with its subjects or programs and its checks
 	// (GET /api/catalogue/products/{id})
 	GetCatalogueProduct(ctx context.Context, request GetCatalogueProductRequestObject) (GetCatalogueProductResponseObject, error)
-	// UpdateCatalogueProduct Change a training product's title or whether it is offered
-	// (PATCH /api/catalogue/products/{id})
+	// UpdateCatalogueProduct Replace a program's or subject's details
+	// (PUT /api/catalogue/products/{id})
 	UpdateCatalogueProduct(ctx context.Context, request UpdateCatalogueProductRequestObject) (UpdateCatalogueProductResponseObject, error)
-	// DeleteCatalogueProductUnit Take a unit out of a qualification or skill set
-	// (DELETE /api/catalogue/products/{id}/units/{unitId})
-	DeleteCatalogueProductUnit(ctx context.Context, request DeleteCatalogueProductUnitRequestObject) (DeleteCatalogueProductUnitResponseObject, error)
-	// PutCatalogueProductUnit Add a unit to a qualification or skill set, or change whether it is core
-	// (PUT /api/catalogue/products/{id}/units/{unitId})
-	PutCatalogueProductUnit(ctx context.Context, request PutCatalogueProductUnitRequestObject) (PutCatalogueProductUnitResponseObject, error)
+	// DeleteCatalogueProgramSubject Take a subject out of a program
+	// (DELETE /api/catalogue/products/{id}/subjects/{subjectId})
+	DeleteCatalogueProgramSubject(ctx context.Context, request DeleteCatalogueProgramSubjectRequestObject) (DeleteCatalogueProgramSubjectResponseObject, error)
+	// PutCatalogueProgramSubject Add a subject to a program, or change whether it is core
+	// (PUT /api/catalogue/products/{id}/subjects/{subjectId})
+	PutCatalogueProgramSubject(ctx context.Context, request PutCatalogueProgramSubjectRequestObject) (PutCatalogueProgramSubjectResponseObject, error)
 	// GetAsset The shared stylesheet and script used by every page
 	// (GET /assets/{name})
 	GetAsset(ctx context.Context, request GetAssetRequestObject) (GetAssetResponseObject, error)
@@ -2848,27 +3054,27 @@ type StrictServerInterface interface {
 	// GetCataloguePage Catalogue page
 	// (GET /catalogue)
 	GetCataloguePage(ctx context.Context, request GetCataloguePageRequestObject) (GetCataloguePageResponseObject, error)
-	// GetCatalogueNewPage Form to add a training product
+	// GetCatalogueNewPage Form to add a program or subject
 	// (GET /catalogue/new)
 	GetCatalogueNewPage(ctx context.Context, request GetCatalogueNewPageRequestObject) (GetCatalogueNewPageResponseObject, error)
-	// PostCatalogueNewPage Add a training product from the form
+	// PostCatalogueNewPage Add a program or subject from the form
 	// (POST /catalogue/new)
 	PostCatalogueNewPage(ctx context.Context, request PostCatalogueNewPageRequestObject) (PostCatalogueNewPageResponseObject, error)
-	// GetCatalogueProductPage A training product's page
+	// GetCatalogueProductPage A program's or subject's page
 	// (GET /catalogue/{id})
 	GetCatalogueProductPage(ctx context.Context, request GetCatalogueProductPageRequestObject) (GetCatalogueProductPageResponseObject, error)
-	// GetCatalogueEditPage Form to change a training product
+	// GetCatalogueEditPage Form to change a program or subject
 	// (GET /catalogue/{id}/edit)
 	GetCatalogueEditPage(ctx context.Context, request GetCatalogueEditPageRequestObject) (GetCatalogueEditPageResponseObject, error)
-	// PostCatalogueEditPage Change a training product from the form
+	// PostCatalogueEditPage Change a program or subject from the form
 	// (POST /catalogue/{id}/edit)
 	PostCatalogueEditPage(ctx context.Context, request PostCatalogueEditPageRequestObject) (PostCatalogueEditPageResponseObject, error)
-	// PostCatalogueUnitPage Add a unit, by code, to a qualification or skill set from the form
-	// (POST /catalogue/{id}/units)
-	PostCatalogueUnitPage(ctx context.Context, request PostCatalogueUnitPageRequestObject) (PostCatalogueUnitPageResponseObject, error)
-	// PostCatalogueUnitRemovePage Take a unit out of a qualification or skill set from the form
-	// (POST /catalogue/{id}/units/{unitId}/remove)
-	PostCatalogueUnitRemovePage(ctx context.Context, request PostCatalogueUnitRemovePageRequestObject) (PostCatalogueUnitRemovePageResponseObject, error)
+	// PostCatalogueSubjectPage Add a subject, by reference number, to a program from the form
+	// (POST /catalogue/{id}/subjects)
+	PostCatalogueSubjectPage(ctx context.Context, request PostCatalogueSubjectPageRequestObject) (PostCatalogueSubjectPageResponseObject, error)
+	// PostCatalogueSubjectRemovePage Take a subject out of a program from the form
+	// (POST /catalogue/{id}/subjects/{subjectId}/remove)
+	PostCatalogueSubjectRemovePage(ctx context.Context, request PostCatalogueSubjectRemovePageRequestObject) (PostCatalogueSubjectRemovePageResponseObject, error)
 	// GetHealthz Liveness probe
 	// (GET /healthz)
 	GetHealthz(ctx context.Context, request GetHealthzRequestObject) (GetHealthzResponseObject, error)
@@ -3062,26 +3268,26 @@ func (sh *strictHandler) UpdateCatalogueProduct(w http.ResponseWriter, r *http.R
 	}
 }
 
-// DeleteCatalogueProductUnit operation middleware
-func (sh *strictHandler) DeleteCatalogueProductUnit(w http.ResponseWriter, r *http.Request, id CatalogueProductID, unitId CatalogueUnitID) {
-	var request DeleteCatalogueProductUnitRequestObject
+// DeleteCatalogueProgramSubject operation middleware
+func (sh *strictHandler) DeleteCatalogueProgramSubject(w http.ResponseWriter, r *http.Request, id CatalogueProductID, subjectId CatalogueSubjectID) {
+	var request DeleteCatalogueProgramSubjectRequestObject
 
 	request.Id = id
-	request.UnitId = unitId
+	request.SubjectId = subjectId
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.DeleteCatalogueProductUnit(ctx, request.(DeleteCatalogueProductUnitRequestObject))
+		return sh.ssi.DeleteCatalogueProgramSubject(ctx, request.(DeleteCatalogueProgramSubjectRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DeleteCatalogueProductUnit")
+		handler = middleware(handler, "DeleteCatalogueProgramSubject")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DeleteCatalogueProductUnitResponseObject); ok {
-		if err := validResponse.VisitDeleteCatalogueProductUnitResponse(w); err != nil {
+	} else if validResponse, ok := response.(DeleteCatalogueProgramSubjectResponseObject); ok {
+		if err := validResponse.VisitDeleteCatalogueProgramSubjectResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -3089,14 +3295,14 @@ func (sh *strictHandler) DeleteCatalogueProductUnit(w http.ResponseWriter, r *ht
 	}
 }
 
-// PutCatalogueProductUnit operation middleware
-func (sh *strictHandler) PutCatalogueProductUnit(w http.ResponseWriter, r *http.Request, id CatalogueProductID, unitId CatalogueUnitID) {
-	var request PutCatalogueProductUnitRequestObject
+// PutCatalogueProgramSubject operation middleware
+func (sh *strictHandler) PutCatalogueProgramSubject(w http.ResponseWriter, r *http.Request, id CatalogueProductID, subjectId CatalogueSubjectID) {
+	var request PutCatalogueProgramSubjectRequestObject
 
 	request.Id = id
-	request.UnitId = unitId
+	request.SubjectId = subjectId
 
-	var body PutCatalogueProductUnitJSONRequestBody
+	var body PutCatalogueProgramSubjectJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -3104,18 +3310,18 @@ func (sh *strictHandler) PutCatalogueProductUnit(w http.ResponseWriter, r *http.
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.PutCatalogueProductUnit(ctx, request.(PutCatalogueProductUnitRequestObject))
+		return sh.ssi.PutCatalogueProgramSubject(ctx, request.(PutCatalogueProgramSubjectRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "PutCatalogueProductUnit")
+		handler = middleware(handler, "PutCatalogueProgramSubject")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(PutCatalogueProductUnitResponseObject); ok {
-		if err := validResponse.VisitPutCatalogueProductUnitResponse(w); err != nil {
+	} else if validResponse, ok := response.(PutCatalogueProgramSubjectResponseObject); ok {
+		if err := validResponse.VisitPutCatalogueProgramSubjectResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -3447,8 +3653,10 @@ func (sh *strictHandler) GetCataloguePage(w http.ResponseWriter, r *http.Request
 }
 
 // GetCatalogueNewPage operation middleware
-func (sh *strictHandler) GetCatalogueNewPage(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) GetCatalogueNewPage(w http.ResponseWriter, r *http.Request, params GetCatalogueNewPageParams) {
 	var request GetCatalogueNewPageRequestObject
+
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.GetCatalogueNewPage(ctx, request.(GetCatalogueNewPageRequestObject))
@@ -3594,9 +3802,9 @@ func (sh *strictHandler) PostCatalogueEditPage(w http.ResponseWriter, r *http.Re
 	}
 }
 
-// PostCatalogueUnitPage operation middleware
-func (sh *strictHandler) PostCatalogueUnitPage(w http.ResponseWriter, r *http.Request, id CatalogueProductID) {
-	var request PostCatalogueUnitPageRequestObject
+// PostCatalogueSubjectPage operation middleware
+func (sh *strictHandler) PostCatalogueSubjectPage(w http.ResponseWriter, r *http.Request, id CatalogueProductID) {
+	var request PostCatalogueSubjectPageRequestObject
 
 	request.Id = id
 
@@ -3604,7 +3812,7 @@ func (sh *strictHandler) PostCatalogueUnitPage(w http.ResponseWriter, r *http.Re
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode formdata: %w", err))
 		return
 	}
-	var body PostCatalogueUnitPageFormdataRequestBody
+	var body PostCatalogueSubjectPageFormdataRequestBody
 	if err := runtime.BindForm(&body, r.Form, nil, nil); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't bind formdata: %w", err))
 		return
@@ -3612,18 +3820,18 @@ func (sh *strictHandler) PostCatalogueUnitPage(w http.ResponseWriter, r *http.Re
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.PostCatalogueUnitPage(ctx, request.(PostCatalogueUnitPageRequestObject))
+		return sh.ssi.PostCatalogueSubjectPage(ctx, request.(PostCatalogueSubjectPageRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "PostCatalogueUnitPage")
+		handler = middleware(handler, "PostCatalogueSubjectPage")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(PostCatalogueUnitPageResponseObject); ok {
-		if err := validResponse.VisitPostCatalogueUnitPageResponse(w); err != nil {
+	} else if validResponse, ok := response.(PostCatalogueSubjectPageResponseObject); ok {
+		if err := validResponse.VisitPostCatalogueSubjectPageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -3631,26 +3839,26 @@ func (sh *strictHandler) PostCatalogueUnitPage(w http.ResponseWriter, r *http.Re
 	}
 }
 
-// PostCatalogueUnitRemovePage operation middleware
-func (sh *strictHandler) PostCatalogueUnitRemovePage(w http.ResponseWriter, r *http.Request, id CatalogueProductID, unitId CatalogueUnitID) {
-	var request PostCatalogueUnitRemovePageRequestObject
+// PostCatalogueSubjectRemovePage operation middleware
+func (sh *strictHandler) PostCatalogueSubjectRemovePage(w http.ResponseWriter, r *http.Request, id CatalogueProductID, subjectId CatalogueSubjectID) {
+	var request PostCatalogueSubjectRemovePageRequestObject
 
 	request.Id = id
-	request.UnitId = unitId
+	request.SubjectId = subjectId
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.PostCatalogueUnitRemovePage(ctx, request.(PostCatalogueUnitRemovePageRequestObject))
+		return sh.ssi.PostCatalogueSubjectRemovePage(ctx, request.(PostCatalogueSubjectRemovePageRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "PostCatalogueUnitRemovePage")
+		handler = middleware(handler, "PostCatalogueSubjectRemovePage")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(PostCatalogueUnitRemovePageResponseObject); ok {
-		if err := validResponse.VisitPostCatalogueUnitRemovePageResponse(w); err != nil {
+	} else if validResponse, ok := response.(PostCatalogueSubjectRemovePageResponseObject); ok {
+		if err := validResponse.VisitPostCatalogueSubjectRemovePageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -3735,79 +3943,97 @@ func (sh *strictHandler) GetReadyz(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

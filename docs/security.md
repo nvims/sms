@@ -110,10 +110,10 @@ roles.
 | `GET /me` | `signed_in` | The signed-in user and their roles |
 | `GET /catalogue`, `GET /catalogue/{id}` | `catalogue:read` | Catalogue list and search, and a product's page |
 | `GET /api/catalogue/products`, `GET /api/catalogue/products/{id}` | `catalogue:read` | The same, as JSON |
-| `GET`/`POST /catalogue/new`, `GET`/`POST /catalogue/{id}/edit` | `catalogue:manage` | Add a product, or change its title or whether it is offered |
-| `POST /catalogue/{id}/units`, `POST /catalogue/{id}/units/{unitId}/remove` | `catalogue:manage` | Add or remove a unit of a qualification or skill set |
-| `POST /api/catalogue/products`, `PATCH /api/catalogue/products/{id}` | `catalogue:manage` | Add or change a product, as JSON |
-| `PUT`/`DELETE /api/catalogue/products/{id}/units/{unitId}` | `catalogue:manage` | Add, change or remove a unit, as JSON |
+| `GET`/`POST /catalogue/new`, `GET`/`POST /catalogue/{id}/edit` | `catalogue:manage` | Add a program or subject, or change its details |
+| `POST /catalogue/{id}/subjects`, `POST /catalogue/{id}/subjects/{subjectId}/remove` | `catalogue:manage` | Add or remove a subject of a program |
+| `POST /api/catalogue/products`, `PUT /api/catalogue/products/{id}` | `catalogue:manage` | Add a product or replace its details, as JSON |
+| `PUT`/`DELETE /api/catalogue/products/{id}/subjects/{subjectId}` | `catalogue:manage` | Add, change or remove a subject of a program, as JSON |
 
 Users and roles are managed only from the command line for now, which needs
 access to the server and its database settings. The administrator
@@ -193,8 +193,8 @@ details, cannot get in.
 | `permission.changed` | A role is granted or revoked | `role_granted`, `role_revoked` |
 | `record.created` | A passkey or an enrolment link is created, or a link or registration is refused | `break_glass_enrolment`, and for failures: `enrolment_link_invalid`, `passkey_ceremony_invalid`, `passkey_registration_failed` |
 | `record.deleted` | `breakglass reset` removes a passkey | `break_glass_reset` |
-| `record.created` (catalogue) | A training product is added | — (fields: `code`, `title`, `kind`) |
-| `record.changed` | A training product's title or offered flag changes, or a unit is added, changed or removed | `unit_added`, `unit_changed`, `unit_removed` (fields name what changed) |
+| `record.created` (catalogue) | A program or subject is added | — (fields: `kind`, `reference_number` and those recorded) |
+| `record.changed` | A program's or subject's details change, or a subject of a program is added, changed or removed | `subject_added`, `subject_changed`, `subject_removed` (fields name what changed, never the values) |
 | `record.viewed` | A training product's page or JSON detail is shown | — (operation names the route) |
 | `stars.submitted` | Reserved for STARS submissions | — |
 

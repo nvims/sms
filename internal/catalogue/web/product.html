@@ -1,28 +1,60 @@
 {{define "main"}}
 {{- $p := .Product}}
-<h1>{{$p.Code}} {{$p.Title}}</h1>
+<h1>{{$p.ReferenceNumber}} {{$p.Name}}</h1>
 <dl class="facts">
 <dt>Kind</dt><dd>{{$p.Kind.Label}}</dd>
+{{- if eq $p.Kind "program"}}
+<dt>Program type</dt><dd>{{with $p.ProgramType}}{{$p.ProgramTypeLabel}}{{else}}<span class="muted">Not recorded</span>{{end}}</dd>
+<dt>Level of education</dt><dd>{{with $p.LevelOfEducation}}{{$p.LevelOfEducationLabel}}{{else}}<span class="muted">Not recorded</span>{{end}}</dd>
+{{- end}}
+<dt>Nominal hours</dt><dd>{{with $p.HoursText}}{{.}}{{else}}<span class="muted">Not recorded</span>{{end}}</dd>
+<dt>Field of education</dt><dd>{{with $p.FieldOfEducation}}{{.}}{{else}}<span class="muted">Not recorded</span>{{end}}</dd>
+{{- if eq $p.Kind "program"}}
+<dt>Occupation identifier</dt><dd>{{with $p.OccupationIdentifier}}{{.}}{{else}}<span class="muted">Not recorded</span>{{end}}</dd>
+{{- end}}
+<dt>Vocational</dt><dd>{{with $p.VocationalLabel}}{{.}}{{else}}<span class="muted">Not recorded</span>{{end}}</dd>
 <dt>Offered</dt><dd>{{if $p.Active}}Yes{{else}}No longer offered{{end}}</dd>
 </dl>
 {{- if .CanManage}}
-<p><a class="button" href="/catalogue/{{$p.ID}}/edit">Change title or offered</a></p>
+<p><a class="button" href="/catalogue/{{$p.ID}}/edit">Change details</a></p>
 {{- end}}
 
-{{- if $p.Kind.HasUnits}}
-<h2 id="units-heading">Units</h2>
-{{- if .Units}}
+{{- if or .Warnings .NeededUnlessOn}}
+<section aria-labelledby="checks-heading">
+<h2 id="checks-heading">Before reporting to STARS</h2>
+{{- if .Warnings}}
+<p class="notice">STARS will warn about this:</p>
+<ul>
+{{- range .Warnings}}
+<li>{{.Message}} <span class="muted">(rule {{.Rule}})</span></li>
+{{- end}}
+</ul>
+{{- end}}
+{{- if .NeededUnlessOn}}
+<p>Check these if the reference number is not on training.gov.au:</p>
+<ul>
+{{- range .NeededUnlessOn}}
+<li>{{.Message}} <span class="muted">(rule {{.Rule}})</span></li>
+{{- end}}
+</ul>
+{{- end}}
+</section>
+{{- end}}
+
+{{- if eq $p.Kind "program"}}
+<h2 id="subjects-heading">Subjects</h2>
+{{- if .Subjects}}
 <div class="table-wrap">
-<table aria-labelledby="units-heading">
-<thead><tr><th scope="col">Code</th><th scope="col">Title</th><th scope="col">Core or elective</th>{{if $.CanManage}}<th scope="col"><span class="muted">Action</span></th>{{end}}</tr></thead>
+<table aria-labelledby="subjects-heading">
+<thead><tr><th scope="col">Reference number</th><th scope="col">Name</th><th scope="col">Core or elective</th>{{if $.CanManage}}<th scope="col"><span class="muted">Action</span></th>{{end}}</tr></thead>
 <tbody>
-{{- range .Units}}
+{{- range .Subjects}}
 <tr>
-<td><a href="/catalogue/{{.Product.ID}}">{{.Product.Code}}</a></td>
-<td>{{.Product.Title}}{{if not .Product.Active}} <span class="muted">(no longer offered)</span>{{end}}</td>
+<td><a href="/catalogue/{{.Product.ID}}">{{.Product.ReferenceNumber}}</a></td>
+<td>{{.Product.Name}}{{if not .Product.Active}} <span class="muted">(no longer offered)</span>{{end}}</td>
 <td>{{if .Core}}Core{{else}}Elective{{end}}</td>
 {{- if $.CanManage}}
-<td><form method="post" action="/catalogue/{{$p.ID}}/units/{{.Product.ID}}/remove"><button type="submit" class="quiet">Remove<span class="visually-hidden"> {{.Product.Code}}</span></button></form></td>
+<td><form method="post" action="/catalogue/{{$p.ID}}/subjects/{{.Product.ID}}/remove"><button type="submit" class="quiet">Remove<span class="visually-hidden"> {{.Product.ReferenceNumber}}</span></button></form></td>
 {{- end}}
 </tr>
 {{- end}}
@@ -30,33 +62,29 @@
 </table>
 </div>
 {{- else}}
-<p class="notice">No units yet.</p>
+<p class="notice">No subjects yet.</p>
 {{- end}}
 
 {{- if .CanManage}}
-<h2>Add a unit</h2>
+<h2>Add a subject</h2>
 {{template "error-summary" .Errors}}
-<form method="post" action="/catalogue/{{$p.ID}}/units" class="toolbar" novalidate>
+<form method="post" action="/catalogue/{{$p.ID}}/subjects" class="toolbar" novalidate>
 <div class="field">
-<label for="unit_code">Unit code</label>
-{{- with .Errors.unit_code}}<span class="error" id="unit_code-error">{{.}}</span>{{end}}
-<input type="text" id="unit_code" name="unit_code" value="{{.UnitCode}}" maxlength="12" autocomplete="off" spellcheck="false"{{if .Errors.unit_code}} aria-invalid="true" aria-describedby="unit_code-error"{{end}}>
+<label for="subject_reference_number">Subject reference number</label>
+{{- with index .Errors "subject_reference_number"}}<span class="error" id="subject_reference_number-error">{{.}}</span>{{end}}
+<input type="text" id="subject_reference_number" name="subject_reference_number" value="{{.SubjectRef}}" maxlength="25" autocomplete="off" spellcheck="false"{{if index .Errors "subject_reference_number"}} aria-invalid="true" aria-describedby="subject_reference_number-error"{{end}}>
 </div>
-{{- if eq $p.Kind "qualification"}}
 <div class="field">
 <label for="core">Core or elective</label>
-{{- with .Errors.core}}<span class="error" id="core-error">{{.}}</span>{{end}}
 <select id="core" name="core">
 <option value="core"{{if .Core}} selected{{end}}>Core</option>
 <option value="elective"{{if not .Core}} selected{{end}}>Elective</option>
 </select>
 </div>
-{{- else}}
-<input type="hidden" name="core" value="core">
-{{- end}}
-<button type="submit">Add unit</button>
+<button type="submit">Add subject</button>
 </form>
-<p class="muted">The unit must be in the catalogue first. Adding a unit that is already here changes whether it is core.</p>
+<p class="muted">The subject must be in the catalogue first. Adding one that is already here changes whether it is core.
+Core and elective come from the training package; STARS does not take them.</p>
 {{- end}}
 
 {{- else}}
@@ -64,11 +92,11 @@
 {{- if .PartOf}}
 <ul>
 {{- range .PartOf}}
-<li><a href="/catalogue/{{.Product.ID}}">{{.Product.Code}} {{.Product.Title}}</a> ({{.Product.Kind.Label}}, {{if .Core}}core{{else}}elective{{end}})</li>
+<li><a href="/catalogue/{{.Product.ID}}">{{.Product.ReferenceNumber}} {{.Product.Name}}</a> ({{if .Core}}core{{else}}elective{{end}})</li>
 {{- end}}
 </ul>
 {{- else}}
-<p class="notice">Not part of any qualification or skill set in the catalogue.</p>
+<p class="notice">Not part of any program in the catalogue.</p>
 {{- end}}
 {{- end}}
 
