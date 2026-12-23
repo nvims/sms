@@ -8,10 +8,12 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/nvims/sms/api"
 	"github.com/nvims/sms/internal/audit"
 	"github.com/nvims/sms/internal/identity"
 	"github.com/nvims/sms/internal/platform/config"
@@ -78,7 +80,7 @@ func TestHandlerServesContractRoutesOnly(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 
 	// No pool: these requests carry no session cookie, so nothing touches it.
-	h, err := newHandler(fakeDB{}, identity.New(nil, fakeAuditor{}, log, identity.Options{}), testRenderer(false), fakeAuditor{}, newLimits(nil), log)
+	h, err := newHandler(fakeDB{}, identity.New(nil, fakeAuditor{}, log, identity.Options{}), newCatalogue(nil, fakeAuditor{}, log, testRenderer(false)), testRenderer(false), fakeAuditor{}, newLimits(nil), log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +157,7 @@ func TestHandlerRateLimits(t *testing.T) {
 
 	// Neither sign-in nor break-glass is configured, so these routes answer
 	// 503 without a database; the limit applies before the handler runs.
-	h, err := newHandler(fakeDB{}, identity.New(nil, fakeAuditor{}, log, identity.Options{}), testRenderer(false), fakeAuditor{}, newLimits(nil), log)
+	h, err := newHandler(fakeDB{}, identity.New(nil, fakeAuditor{}, log, identity.Options{}), newCatalogue(nil, fakeAuditor{}, log, testRenderer(false)), testRenderer(false), fakeAuditor{}, newLimits(nil), log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +202,7 @@ func TestHandlerRefusesClassWithoutRule(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	lim := limits{limiter: ratelimit.New(nil)}
 
-	_, err := newHandler(fakeDB{}, identity.New(nil, fakeAuditor{}, log, identity.Options{}), testRenderer(false), fakeAuditor{}, lim, log)
+	_, err := newHandler(fakeDB{}, identity.New(nil, fakeAuditor{}, log, identity.Options{}), newCatalogue(nil, fakeAuditor{}, log, testRenderer(false)), testRenderer(false), fakeAuditor{}, lim, log)
 	if err == nil || !strings.Contains(err.Error(), "has no rule") {
 		t.Errorf("newHandler() error = %v, want a missing-rule error", err)
 	}
@@ -218,6 +220,35 @@ func TestBehindProxy(t *testing.T) {
 	} {
 		if got := behindProxy(url); got != want {
 			t.Errorf("behindProxy(%q) = %t, want %t", url, got, want)
+		}
+	}
+}
+
+// TestEveryContractPermissionIsGranted fails if a route requires a
+// permission that no role grants, which would make it unusable.
+func TestEveryContractPermissionIsGranted(t *testing.T) {
+	t.Parallel()
+
+	perms, err := api.Permissions()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	granted := identity.GrantedPermissions()
+
+	for op, perm := range perms {
+		if perm == api.PermissionPublic || perm == api.PermissionSignedIn {
+			continue
+		}
+
+		if !slices.Contains(granted, perm) {
+			t.Errorf("%s requires %q, which no role grants", op, perm)
+		}
+	}
+
+	for _, item := range siteNav {
+		if item.Permission != api.PermissionPublic && item.Permission != api.PermissionSignedIn && !slices.Contains(granted, item.Permission) {
+			t.Errorf("navigation link %s needs %q, which no role grants", item.Href, item.Permission)
 		}
 	}
 }

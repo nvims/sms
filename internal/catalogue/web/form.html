@@ -1,0 +1,101 @@
+{{define "main"}}
+{{- $e := .Errors}}{{$v := .Values}}
+<div class="narrow">
+<h1>{{if .New}}Add a {{if .IsProgram}}program{{else}}subject{{end}}{{else}}Change {{.ReferenceNumber}}{{end}}</h1>
+{{template "error-summary" .Errors}}
+<p class="muted">Fields follow the VET Information Standard. Where the reference number is on training.gov.au, STARS
+fills most of them in, but nominal hours are always needed for a program.</p>
+<form method="post" action="{{if .New}}/catalogue/new{{else}}/catalogue/{{.ID}}/edit{{end}}" novalidate>
+{{- if .New}}
+<input type="hidden" name="kind" value="{{.Kind}}">
+<div class="field">
+<label for="reference_number">Reference number</label>
+<span class="hint" id="reference_number-hint">The national code on training.gov.au, such as {{if .IsProgram}}BSB50120{{else}}BSBOPS501{{end}}, or your own code for local training. It cannot change later.</span>
+{{- with index $e "reference_number"}}<span class="error" id="reference_number-error">{{.}}</span>{{end}}
+<input type="text" id="reference_number" name="reference_number" value="{{.ReferenceNumber}}" maxlength="25" autocomplete="off" spellcheck="false" aria-describedby="reference_number-hint{{if index $e "reference_number"}} reference_number-error{{end}}"{{if index $e "reference_number"}} aria-invalid="true"{{end}}>
+</div>
+{{- else}}
+<dl class="facts">
+<dt>Reference number</dt><dd>{{.ReferenceNumber}}</dd>
+<dt>Kind</dt><dd>{{.Kind.Label}}</dd>
+</dl>
+{{- end}}
+
+<div class="field">
+<label for="name">Name</label>
+<span class="hint" id="name-hint">As on training.gov.au, or a name that describes local training. At most 100 characters.</span>
+{{- with index $e "name"}}<span class="error" id="name-error">{{.}}</span>{{end}}
+<input type="text" id="name" name="name" value="{{index $v "name"}}" maxlength="100" aria-describedby="name-hint{{if index $e "name"}} name-error{{end}}"{{if index $e "name"}} aria-invalid="true"{{end}}>
+</div>
+
+{{- if .IsProgram}}
+<div class="field">
+<label for="program_type">Program type</label>
+{{- with index $e "program_type"}}<span class="error" id="program_type-error">{{.}}</span>{{end}}
+<select id="program_type" name="program_type"{{if index $e "program_type"}} aria-invalid="true" aria-describedby="program_type-error"{{end}}>
+<option value="">Not recorded</option>
+{{- range .ProgramTypes}}
+<option value="{{.Value}}"{{if eq .Value (index $v "program_type")}} selected{{end}}>{{.Label}}</option>
+{{- end}}
+</select>
+</div>
+<div class="field">
+<label for="level_of_education">Level of education</label>
+{{- with index $e "level_of_education"}}<span class="error" id="level_of_education-error">{{.}}</span>{{end}}
+<select id="level_of_education" name="level_of_education"{{if index $e "level_of_education"}} aria-invalid="true" aria-describedby="level_of_education-error"{{end}}>
+<option value="">Not recorded</option>
+{{- range .Levels}}
+<option value="{{.Value}}"{{if eq .Value (index $v "level_of_education")}} selected{{end}}>{{.Label}}</option>
+{{- end}}
+</select>
+</div>
+{{- end}}
+
+<div class="field">
+<label for="nominal_hours">Nominal hours</label>
+<span class="hint" id="nominal_hours-hint">Supervised training and assessment hours for the whole {{if .IsProgram}}program (required, at most 6000){{else}}subject (at most 1500; leave blank if it is on NCVER's list of agreed hours){{end}}.</span>
+{{- with index $e "nominal_hours"}}<span class="error" id="nominal_hours-error">{{.}}</span>{{end}}
+<input type="text" inputmode="numeric" id="nominal_hours" name="nominal_hours" value="{{index $v "nominal_hours"}}" maxlength="4" aria-describedby="nominal_hours-hint{{if index $e "nominal_hours"}} nominal_hours-error{{end}}"{{if index $e "nominal_hours"}} aria-invalid="true"{{end}}>
+</div>
+
+<div class="field">
+<label for="field_of_education">Field of education code</label>
+<span class="hint" id="field_of_education-hint">{{if .IsProgram}}4 digits{{else}}6 digits{{end}}, from the ABS classification (ASCED).</span>
+{{- with index $e "field_of_education"}}<span class="error" id="field_of_education-error">{{.}}</span>{{end}}
+<input type="text" inputmode="numeric" id="field_of_education" name="field_of_education" value="{{index $v "field_of_education"}}" maxlength="6" aria-describedby="field_of_education-hint{{if index $e "field_of_education"}} field_of_education-error{{end}}"{{if index $e "field_of_education"}} aria-invalid="true"{{end}}>
+</div>
+
+{{- if .IsProgram}}
+<div class="field">
+<label for="occupation_identifier">Occupation identifier</label>
+<span class="hint" id="occupation_identifier-hint">An OSCA occupation code of up to 6 digits, or GEN19, GEN20, or NONVET for a program that is not vocational.</span>
+{{- with index $e "occupation_identifier"}}<span class="error" id="occupation_identifier-error">{{.}}</span>{{end}}
+<input type="text" id="occupation_identifier" name="occupation_identifier" value="{{index $v "occupation_identifier"}}" maxlength="6" autocomplete="off" spellcheck="false" aria-describedby="occupation_identifier-hint{{if index $e "occupation_identifier"}} occupation_identifier-error{{end}}"{{if index $e "occupation_identifier"}} aria-invalid="true"{{end}}>
+</div>
+{{- end}}
+
+<fieldset class="field">
+<legend>Vocational education</legend>
+<span class="hint">Is the intention of this {{if .IsProgram}}program{{else}}subject{{end}} vocational?</span>
+{{- with index $e "vocational"}}<span class="error" id="vocational-error">{{.}}</span>{{end}}
+<label class="choice"><input type="radio" id="vocational" name="vocational" value="yes"{{if eq (index $v "vocational") "yes"}} checked{{end}}> Yes</label>
+<label class="choice"><input type="radio" name="vocational" value="no"{{if eq (index $v "vocational") "no"}} checked{{end}}> No</label>
+<label class="choice"><input type="radio" name="vocational" value=""{{if eq (index $v "vocational") ""}} checked{{end}}> Not recorded</label>
+</fieldset>
+
+{{- if not .New}}
+<div class="field">
+<label class="choice"><input type="checkbox" id="active" name="active" value="on"{{if .Active}} checked{{end}}> Offered by this RTO</label>
+<span class="hint">Untick when the RTO stops offering it. It stays in the catalogue, because enrolments and reports refer to it.</span>
+</div>
+{{- else}}
+<input type="hidden" name="active" value="on">
+{{- end}}
+
+<div class="actions">
+<button type="submit" class="primary">{{if .New}}Add{{else}}Save{{end}}</button>
+<a href="{{if .New}}/catalogue{{else}}/catalogue/{{.ID}}{{end}}">Cancel</a>
+</div>
+</form>
+</div>
+{{end}}

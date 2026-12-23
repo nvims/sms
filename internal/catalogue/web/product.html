@@ -1,0 +1,104 @@
+{{define "main"}}
+{{- $p := .Product}}
+<h1>{{$p.ReferenceNumber}} {{$p.Name}}</h1>
+<dl class="facts">
+<dt>Kind</dt><dd>{{$p.Kind.Label}}</dd>
+{{- if eq $p.Kind "program"}}
+<dt>Program type</dt><dd>{{with $p.ProgramType}}{{$p.ProgramTypeLabel}}{{else}}<span class="muted">Not recorded</span>{{end}}</dd>
+<dt>Level of education</dt><dd>{{with $p.LevelOfEducation}}{{$p.LevelOfEducationLabel}}{{else}}<span class="muted">Not recorded</span>{{end}}</dd>
+{{- end}}
+<dt>Nominal hours</dt><dd>{{with $p.HoursText}}{{.}}{{else}}<span class="muted">Not recorded</span>{{end}}</dd>
+<dt>Field of education</dt><dd>{{with $p.FieldOfEducation}}{{.}}{{else}}<span class="muted">Not recorded</span>{{end}}</dd>
+{{- if eq $p.Kind "program"}}
+<dt>Occupation identifier</dt><dd>{{with $p.OccupationIdentifier}}{{.}}{{else}}<span class="muted">Not recorded</span>{{end}}</dd>
+{{- end}}
+<dt>Vocational</dt><dd>{{with $p.VocationalLabel}}{{.}}{{else}}<span class="muted">Not recorded</span>{{end}}</dd>
+<dt>Offered</dt><dd>{{if $p.Active}}Yes{{else}}No longer offered{{end}}</dd>
+</dl>
+{{- if .CanManage}}
+<p><a class="button" href="/catalogue/{{$p.ID}}/edit">Change details</a></p>
+{{- end}}
+
+{{- if or .Warnings .NeededUnlessOn}}
+<section aria-labelledby="checks-heading">
+<h2 id="checks-heading">Before reporting to STARS</h2>
+{{- if .Warnings}}
+<p class="notice">STARS will warn about this:</p>
+<ul>
+{{- range .Warnings}}
+<li>{{.Message}} <span class="muted">(rule {{.Rule}})</span></li>
+{{- end}}
+</ul>
+{{- end}}
+{{- if .NeededUnlessOn}}
+<p>Check these if the reference number is not on training.gov.au:</p>
+<ul>
+{{- range .NeededUnlessOn}}
+<li>{{.Message}} <span class="muted">(rule {{.Rule}})</span></li>
+{{- end}}
+</ul>
+{{- end}}
+</section>
+{{- end}}
+
+{{- if eq $p.Kind "program"}}
+<h2 id="subjects-heading">Subjects</h2>
+{{- if .Subjects}}
+<div class="table-wrap">
+<table aria-labelledby="subjects-heading">
+<thead><tr><th scope="col">Reference number</th><th scope="col">Name</th><th scope="col">Core or elective</th>{{if $.CanManage}}<th scope="col"><span class="muted">Action</span></th>{{end}}</tr></thead>
+<tbody>
+{{- range .Subjects}}
+<tr>
+<td><a href="/catalogue/{{.Product.ID}}">{{.Product.ReferenceNumber}}</a></td>
+<td>{{.Product.Name}}{{if not .Product.Active}} <span class="muted">(no longer offered)</span>{{end}}</td>
+<td>{{if .Core}}Core{{else}}Elective{{end}}</td>
+{{- if $.CanManage}}
+<td><form method="post" action="/catalogue/{{$p.ID}}/subjects/{{.Product.ID}}/remove"><button type="submit" class="quiet">Remove<span class="visually-hidden"> {{.Product.ReferenceNumber}}</span></button></form></td>
+{{- end}}
+</tr>
+{{- end}}
+</tbody>
+</table>
+</div>
+{{- else}}
+<p class="notice">No subjects yet.</p>
+{{- end}}
+
+{{- if .CanManage}}
+<h2>Add a subject</h2>
+{{template "error-summary" .Errors}}
+<form method="post" action="/catalogue/{{$p.ID}}/subjects" class="toolbar" novalidate>
+<div class="field">
+<label for="subject_reference_number">Subject reference number</label>
+{{- with index .Errors "subject_reference_number"}}<span class="error" id="subject_reference_number-error">{{.}}</span>{{end}}
+<input type="text" id="subject_reference_number" name="subject_reference_number" value="{{.SubjectRef}}" maxlength="25" autocomplete="off" spellcheck="false"{{if index .Errors "subject_reference_number"}} aria-invalid="true" aria-describedby="subject_reference_number-error"{{end}}>
+</div>
+<div class="field">
+<label for="core">Core or elective</label>
+<select id="core" name="core">
+<option value="core"{{if .Core}} selected{{end}}>Core</option>
+<option value="elective"{{if not .Core}} selected{{end}}>Elective</option>
+</select>
+</div>
+<button type="submit">Add subject</button>
+</form>
+<p class="muted">The subject must be in the catalogue first. Adding one that is already here changes whether it is core.
+Core and elective come from the training package; STARS does not take them.</p>
+{{- end}}
+
+{{- else}}
+<h2>Part of</h2>
+{{- if .PartOf}}
+<ul>
+{{- range .PartOf}}
+<li><a href="/catalogue/{{.Product.ID}}">{{.Product.ReferenceNumber}} {{.Product.Name}}</a> ({{if .Core}}core{{else}}elective{{end}})</li>
+{{- end}}
+</ul>
+{{- else}}
+<p class="notice">Not part of any program in the catalogue.</p>
+{{- end}}
+{{- end}}
+
+<p><a href="/catalogue">Back to the catalogue</a></p>
+{{end}}

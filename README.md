@@ -13,11 +13,12 @@ Built so far: the platform (configuration, logging, database, migrations,
 HTTP server, health checks, container image), the transactional outbox and
 append-only audit trail, sign-in with OpenID Connect (Google Workspace or
 Microsoft Entra ID), server-side sessions and roles, a break-glass
-administrator who signs in with a passkey, and the shared page layout with a
-home page.
+administrator who signs in with a passkey, the shared page layout with a
+home page, and the catalogue of programs and subjects (entered by staff, and
+checked against the VET Information Standard's business rules).
 
-Not built yet: student, catalogue and enrolment records and their pages,
-admin pages, STARS reporting, and the RTO install.
+Not built yet: student and enrolment records and their pages, admin pages,
+training.gov.au lookup, STARS reporting, and the RTO install.
 
 ## Documentation
 

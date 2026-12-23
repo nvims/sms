@@ -41,8 +41,8 @@ justifies it. The one planned exception is the STARS connector
 | `internal/identity` | Users, role assignments, sessions, sign-in (OIDC), the break-glass administrator and its passkeys | Built |
 | `internal/audit` | The append-only audit trail of security events | Built |
 | `internal/students` | Student records | Placeholder |
-| `internal/catalogue` | Qualifications, units of competency and courses | Placeholder |
-| `internal/enrolments` | Enrolments of students in qualifications and units | Placeholder |
+| `internal/catalogue` | Programs and subjects the RTO offers, as the VET Information Standard defines them, with its business rules, and which subjects make up each program (ADR 0009) | Built |
+| `internal/enrolments` | Enrolments of students in programs and subjects | Placeholder |
 | `internal/platform` | Shared infrastructure, with no business rules: config, logging, database, HTTP server, page layout, migrations, outbox, test helpers | Built |
 
 Each module's public API is the package at `internal/<module>`. Anything

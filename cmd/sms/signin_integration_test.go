@@ -72,7 +72,7 @@ func newSignInEnv(t *testing.T, hostedDomain string) *signInEnv {
 		HostedDomain: hostedDomain,
 	}, Pages: pages})
 
-	h, err := newHandler(pool, ids, pages, auditor, testLimits(), log)
+	h, err := newHandler(pool, ids, newCatalogue(pool, auditor, log, pages), pages, auditor, testLimits(), log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +262,7 @@ func TestIntegrationSignInFlow(t *testing.T) {
 
 	status, who = e.getMe(session)
 	if status != http.StatusOK || strings.Join(who.Roles, ",") != "administrator" ||
-		strings.Join(who.Permissions, ",") != "identity:roles:manage,identity:users:read" {
+		strings.Join(who.Permissions, ",") != "catalogue:manage,catalogue:read,identity:roles:manage,identity:users:read" {
 		t.Errorf("after grant: GET /me = %d %+v", status, who)
 	}
 
@@ -455,7 +455,7 @@ func TestIntegrationSignInNotConfigured(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	auditor := audit.New(pool, log)
 
-	h, err := newHandler(pool, identity.New(pool, auditor, log, identity.Options{}), testRenderer(false), auditor, testLimits(), log)
+	h, err := newHandler(pool, identity.New(pool, auditor, log, identity.Options{}), newCatalogue(pool, auditor, log, testRenderer(false)), testRenderer(false), auditor, testLimits(), log)
 	if err != nil {
 		t.Fatal(err)
 	}

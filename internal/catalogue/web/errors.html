@@ -1,0 +1,12 @@
+{{define "error-summary"}}
+{{- if .}}
+<div class="error-summary" role="alert" tabindex="-1">
+<h2>There is a problem</h2>
+<ul>
+{{- range $field, $msg := .}}
+<li><a href="#{{$field}}">{{$msg}}</a></li>
+{{- end}}
+</ul>
+</div>
+{{- end}}
+{{end}}

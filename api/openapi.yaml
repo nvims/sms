@@ -381,7 +381,350 @@ paths:
               schema:
                 $ref: "#/components/schemas/Me"
 
+  # Catalogue (ADR 0009): the programs and subjects the RTO offers, as the
+  # VET Information Standard 1.0.0 defines them. JSON for scripts, then the
+  # pages. Rule IDs in messages (BRD.....) refer to the standard.
+  /api/catalogue/products:
+    get:
+      operationId: listCatalogueProducts
+      summary: List programs and subjects
+      description: Ordered by reference number. At most 500; `truncated` says if more matched.
+      x-permission: catalogue:read
+      security:
+        - session: []
+      parameters:
+        - $ref: "#/components/parameters/CatalogueKind"
+        - $ref: "#/components/parameters/CatalogueQuery"
+        - $ref: "#/components/parameters/CatalogueIncludeInactive"
+      responses:
+        "200":
+          description: The matching products.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogueProductList" }
+        "422":
+          description: The filter is invalid.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
+    post:
+      operationId: createCatalogueProduct
+      summary: Add a program or subject
+      x-permission: catalogue:manage
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CatalogueNewProduct" }
+      responses:
+        "201":
+          description: Added.
+          headers:
+            Location:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogueProduct" }
+        "409":
+          description: A product with this reference number already exists (case ignored).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: The product breaks a rule; `fields` says which.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
+
+  /api/catalogue/products/{id}:
+    parameters:
+      - $ref: "#/components/parameters/CatalogueProductID"
+    get:
+      operationId: getCatalogueProduct
+      summary: A program or subject, with its subjects or programs and its checks
+      description: Recorded in the audit trail as a record view.
+      x-permission: catalogue:read
+      security:
+        - session: []
+      responses:
+        "200":
+          description: The product.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogueProductDetail" }
+        "404":
+          description: No such product.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    put:
+      operationId: updateCatalogueProduct
+      summary: Replace a program's or subject's details
+      description: |
+        Every detail is replaced: leave a field out to clear it. The
+        reference number and kind never change.
+      x-permission: catalogue:manage
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CatalogueProductDetails" }
+      responses:
+        "200":
+          description: The product as it now is.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CatalogueProduct" }
+        "404":
+          description: No such product.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: The details break a rule; `fields` says which.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
+
+  /api/catalogue/products/{id}/subjects/{subjectId}:
+    parameters:
+      - $ref: "#/components/parameters/CatalogueProductID"
+      - $ref: "#/components/parameters/CatalogueSubjectID"
+    put:
+      operationId: putCatalogueProgramSubject
+      summary: Add a subject to a program, or change whether it is core
+      x-permission: catalogue:manage
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CatalogueProgramSubject" }
+      responses:
+        "204":
+          description: Done.
+        "404":
+          description: No such program.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: The product is not a program, or the subject is not a subject.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
+    delete:
+      operationId: deleteCatalogueProgramSubject
+      summary: Take a subject out of a program
+      x-permission: catalogue:manage
+      security:
+        - session: []
+      responses:
+        "204":
+          description: Done.
+        "404":
+          description: No such program, or the subject is not part of it.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+
+  /catalogue:
+    get:
+      operationId: getCataloguePage
+      summary: Catalogue page
+      x-permission: catalogue:read
+      parameters:
+        - $ref: "#/components/parameters/CatalogueKind"
+        - $ref: "#/components/parameters/CatalogueQuery"
+        - $ref: "#/components/parameters/CatalogueIncludeInactive"
+      responses:
+        "200":
+          description: The list of programs and subjects, with a search form.
+          content:
+            text/html:
+              schema: { type: string }
+
+  /catalogue/new:
+    get:
+      operationId: getCatalogueNewPage
+      summary: Form to add a program or subject
+      x-permission: catalogue:manage
+      parameters:
+        - $ref: "#/components/parameters/CatalogueKind"
+      responses:
+        "200":
+          description: |
+            Without `kind`, a choice of program or subject. With it, the form
+            for that kind.
+          content:
+            text/html:
+              schema: { type: string }
+    post:
+      operationId: postCatalogueNewPage
+      summary: Add a program or subject from the form
+      x-permission: catalogue:manage
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/CatalogueProductForm" }
+      responses:
+        "303":
+          description: Added; redirects to the product's page.
+          headers:
+            Location:
+              schema: { type: string }
+        "422":
+          description: The form again, with the problems marked.
+          content:
+            text/html:
+              schema: { type: string }
+
+  /catalogue/{id}:
+    parameters:
+      - $ref: "#/components/parameters/CatalogueProductID"
+    get:
+      operationId: getCatalogueProductPage
+      summary: A program's or subject's page
+      description: Recorded in the audit trail as a record view.
+      x-permission: catalogue:read
+      responses:
+        "200":
+          description: The product, its checks, its subjects or programs, and (for managers) forms to change them.
+          content:
+            text/html:
+              schema: { type: string }
+        "404":
+          description: No such product.
+          content:
+            text/html:
+              schema: { type: string }
+
+  /catalogue/{id}/edit:
+    parameters:
+      - $ref: "#/components/parameters/CatalogueProductID"
+    get:
+      operationId: getCatalogueEditPage
+      summary: Form to change a program or subject
+      x-permission: catalogue:manage
+      responses:
+        "200":
+          description: The form.
+          content:
+            text/html:
+              schema: { type: string }
+        "404":
+          description: No such product.
+          content:
+            text/html:
+              schema: { type: string }
+    post:
+      operationId: postCatalogueEditPage
+      summary: Change a program or subject from the form
+      x-permission: catalogue:manage
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/CatalogueProductForm" }
+      responses:
+        "303":
+          description: Saved; redirects to the product's page.
+          headers:
+            Location:
+              schema: { type: string }
+        "404":
+          description: No such product.
+          content:
+            text/html:
+              schema: { type: string }
+        "422":
+          description: The form again, with the problems marked.
+          content:
+            text/html:
+              schema: { type: string }
+
+  /catalogue/{id}/subjects:
+    parameters:
+      - $ref: "#/components/parameters/CatalogueProductID"
+    post:
+      operationId: postCatalogueSubjectPage
+      summary: Add a subject, by reference number, to a program from the form
+      x-permission: catalogue:manage
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/CatalogueSubjectForm" }
+      responses:
+        "303":
+          description: Added; redirects to the program's page.
+          headers:
+            Location:
+              schema: { type: string }
+        "404":
+          description: No such program.
+          content:
+            text/html:
+              schema: { type: string }
+        "422":
+          description: The program's page again, with the problem marked.
+          content:
+            text/html:
+              schema: { type: string }
+
+  /catalogue/{id}/subjects/{subjectId}/remove:
+    parameters:
+      - $ref: "#/components/parameters/CatalogueProductID"
+      - $ref: "#/components/parameters/CatalogueSubjectID"
+    post:
+      operationId: postCatalogueSubjectRemovePage
+      summary: Take a subject out of a program from the form
+      x-permission: catalogue:manage
+      responses:
+        "303":
+          description: Removed; redirects to the program's page.
+          headers:
+            Location:
+              schema: { type: string }
+        "404":
+          description: No such program, or the subject is not part of it.
+          content:
+            text/html:
+              schema: { type: string }
+
 components:
+  parameters:
+    CatalogueProductID:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    CatalogueSubjectID:
+      name: subjectId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    CatalogueKind:
+      name: kind
+      in: query
+      schema: { $ref: "#/components/schemas/CatalogueKind" }
+    CatalogueQuery:
+      name: q
+      in: query
+      description: Part of a reference number or name, case ignored.
+      schema: { type: string, maxLength: 100 }
+    CatalogueIncludeInactive:
+      name: include_inactive
+      in: query
+      description: Also list products the RTO no longer offers.
+      schema: { type: boolean }
+
   responses:
     TooManyRequests:
       description: |
@@ -398,6 +741,191 @@ components:
       name: __Host-sms_session
 
   schemas:
+    ValidationError:
+      type: object
+      additionalProperties: false
+      required: [error, fields]
+      properties:
+        error: { type: string }
+        fields:
+          description: What is wrong, by field name.
+          type: object
+          additionalProperties: { type: string }
+
+    CatalogueKind:
+      description: A program (qualification, course or skill set) or a subject (unit of competency, accredited unit or module).
+      type: string
+      enum: [program, subject]
+
+    CatalogueProgramType:
+      description: Program type (DEPR0015).
+      type: string
+      enum: [nat_accredited_qual, nat_rec_skill_set, nat_course_self_man_acc, higher_qual_self_acc, jurisdictional_rec_prog, other_program]
+
+    CatalogueLevelOfEducation:
+      description: Program level of education (DEPR0003), from ASCED.
+      type: string
+      enum: [cert_i, cert_ii, cert_iii, cert_iv, dip, adv_dip, assoc_deg, vocational_degree, bach_deg_pass, bach_deg_honours, grad_cert, grad_dip, yr_10, yr_11, yr_12, stmt_of_attainment, bridging_enabling, other_non_award, edu_nec]
+
+    CatalogueProductDetails:
+      description: |
+        The details staff maintain. Fields left out are not recorded.
+        program_type, level_of_education and occupation_identifier apply to
+        programs only. Elements are named after the VET Information Standard.
+      type: object
+      additionalProperties: false
+      required: [name, active]
+      properties:
+        name:
+          description: Program or subject name (DEPR0009).
+          type: string
+          maxLength: 200
+        program_type: { $ref: "#/components/schemas/CatalogueProgramType" }
+        level_of_education: { $ref: "#/components/schemas/CatalogueLevelOfEducation" }
+        nominal_hours:
+          description: Nominal hours (DEPR0005). Required for a program; at most 6000 for a program and 1500 for a subject.
+          type: integer
+          minimum: 0
+          maximum: 6000
+        field_of_education:
+          description: Program (4 digits, DEPR0004) or subject (6 digits, DEPR0002) field of education code.
+          type: string
+          pattern: "^[0-9]{4}([0-9]{2})?$"
+        occupation_identifier:
+          description: Occupation identifier (DEPR0001) - an OSCA code, GEN19, GEN20 or NONVET.
+          type: string
+          maxLength: 50
+        vocational:
+          description: Vocational education indicator (DEPR0022).
+          type: boolean
+        active:
+          description: False once the RTO no longer offers it. Products are never deleted.
+          type: boolean
+
+    CatalogueNewProduct:
+      type: object
+      additionalProperties: false
+      required: [kind, reference_number, details]
+      properties:
+        kind: { $ref: "#/components/schemas/CatalogueKind" }
+        reference_number:
+          description: Program or subject reference number (DEPR0011), 1 to 25 letters and digits.
+          type: string
+          maxLength: 64
+        details: { $ref: "#/components/schemas/CatalogueProductDetails" }
+
+    CatalogueProduct:
+      type: object
+      additionalProperties: false
+      required: [id, kind, reference_number, details, created_at, updated_at]
+      properties:
+        id:
+          description: Program UID (DEPR0023) or Subject UID (DEPR0027). Never changes.
+          type: string
+          format: uuid
+        kind: { $ref: "#/components/schemas/CatalogueKind" }
+        reference_number:
+          description: Program or subject reference number (DEPR0011), as entered. Never changes.
+          type: string
+        details: { $ref: "#/components/schemas/CatalogueProductDetails" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    CatalogueCheck:
+      description: Something to review before reporting to STARS.
+      type: object
+      additionalProperties: false
+      required: [rule, severity, field, message]
+      properties:
+        rule:
+          description: The VET Information Standard rule, such as BRDG00090.
+          type: string
+        severity:
+          description: |
+            warning - a STARS warning or data quality rule.
+            needed_unless_listed - required unless training.gov.au (or, for a
+            subject's hours, NCVER's list of agreed hours) supplies it.
+          type: string
+          enum: [warning, needed_unless_listed]
+        field: { type: string }
+        message: { type: string }
+
+    CatalogueMember:
+      type: object
+      additionalProperties: false
+      required: [product, core]
+      properties:
+        product: { $ref: "#/components/schemas/CatalogueProduct" }
+        core:
+          description: False for an elective.
+          type: boolean
+
+    CatalogueProductDetail:
+      type: object
+      additionalProperties: false
+      required: [product, subjects, part_of, checks]
+      properties:
+        product: { $ref: "#/components/schemas/CatalogueProduct" }
+        subjects:
+          description: For a program, its subjects. Empty for a subject.
+          type: array
+          items: { $ref: "#/components/schemas/CatalogueMember" }
+        part_of:
+          description: For a subject, the programs that include it.
+          type: array
+          items: { $ref: "#/components/schemas/CatalogueMember" }
+        checks:
+          type: array
+          items: { $ref: "#/components/schemas/CatalogueCheck" }
+
+    CatalogueProductList:
+      type: object
+      additionalProperties: false
+      required: [products, truncated]
+      properties:
+        products:
+          type: array
+          items: { $ref: "#/components/schemas/CatalogueProduct" }
+        truncated:
+          description: More products matched than were returned. Narrow the filter.
+          type: boolean
+
+    CatalogueProgramSubject:
+      type: object
+      additionalProperties: false
+      required: [core]
+      properties:
+        core: { type: boolean }
+
+    CatalogueProductForm:
+      description: |
+        The add and edit forms. kind and reference_number are read only when
+        adding. Blank fields are not recorded. vocational is yes, no or
+        blank; active is present when ticked (edit only).
+      type: object
+      required: [name]
+      properties:
+        kind: { type: string, maxLength: 16 }
+        reference_number: { type: string, maxLength: 64 }
+        name: { type: string, maxLength: 200 }
+        program_type: { type: string, maxLength: 32 }
+        level_of_education: { type: string, maxLength: 32 }
+        nominal_hours: { type: string, maxLength: 8 }
+        field_of_education: { type: string, maxLength: 16 }
+        occupation_identifier: { type: string, maxLength: 50 }
+        vocational: { type: string, maxLength: 8 }
+        active: { type: string, maxLength: 8 }
+
+    CatalogueSubjectForm:
+      type: object
+      required: [subject_reference_number]
+      properties:
+        subject_reference_number: { type: string, maxLength: 64 }
+        core:
+          description: "core or elective."
+          type: string
+          maxLength: 16
+
     Error:
       type: object
       additionalProperties: false

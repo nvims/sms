@@ -17,11 +17,147 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for CatalogueCheckSeverity.
+const (
+	NeededUnlessListed CatalogueCheckSeverity = "needed_unless_listed"
+	Warning            CatalogueCheckSeverity = "warning"
+)
+
+// Valid indicates whether the value is a known member of the CatalogueCheckSeverity enum.
+func (e CatalogueCheckSeverity) Valid() bool {
+	switch e {
+	case NeededUnlessListed:
+		return true
+	case Warning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CatalogueKind.
+const (
+	Program CatalogueKind = "program"
+	Subject CatalogueKind = "subject"
+)
+
+// Valid indicates whether the value is a known member of the CatalogueKind enum.
+func (e CatalogueKind) Valid() bool {
+	switch e {
+	case Program:
+		return true
+	case Subject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CatalogueLevelOfEducation.
+const (
+	AdvDip           CatalogueLevelOfEducation = "adv_dip"
+	AssocDeg         CatalogueLevelOfEducation = "assoc_deg"
+	BachDegHonours   CatalogueLevelOfEducation = "bach_deg_honours"
+	BachDegPass      CatalogueLevelOfEducation = "bach_deg_pass"
+	BridgingEnabling CatalogueLevelOfEducation = "bridging_enabling"
+	CertI            CatalogueLevelOfEducation = "cert_i"
+	CertIi           CatalogueLevelOfEducation = "cert_ii"
+	CertIii          CatalogueLevelOfEducation = "cert_iii"
+	CertIv           CatalogueLevelOfEducation = "cert_iv"
+	Dip              CatalogueLevelOfEducation = "dip"
+	EduNec           CatalogueLevelOfEducation = "edu_nec"
+	GradCert         CatalogueLevelOfEducation = "grad_cert"
+	GradDip          CatalogueLevelOfEducation = "grad_dip"
+	OtherNonAward    CatalogueLevelOfEducation = "other_non_award"
+	StmtOfAttainment CatalogueLevelOfEducation = "stmt_of_attainment"
+	VocationalDegree CatalogueLevelOfEducation = "vocational_degree"
+	Yr10             CatalogueLevelOfEducation = "yr_10"
+	Yr11             CatalogueLevelOfEducation = "yr_11"
+	Yr12             CatalogueLevelOfEducation = "yr_12"
+)
+
+// Valid indicates whether the value is a known member of the CatalogueLevelOfEducation enum.
+func (e CatalogueLevelOfEducation) Valid() bool {
+	switch e {
+	case AdvDip:
+		return true
+	case AssocDeg:
+		return true
+	case BachDegHonours:
+		return true
+	case BachDegPass:
+		return true
+	case BridgingEnabling:
+		return true
+	case CertI:
+		return true
+	case CertIi:
+		return true
+	case CertIii:
+		return true
+	case CertIv:
+		return true
+	case Dip:
+		return true
+	case EduNec:
+		return true
+	case GradCert:
+		return true
+	case GradDip:
+		return true
+	case OtherNonAward:
+		return true
+	case StmtOfAttainment:
+		return true
+	case VocationalDegree:
+		return true
+	case Yr10:
+		return true
+	case Yr11:
+		return true
+	case Yr12:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CatalogueProgramType.
+const (
+	HigherQualSelfAcc     CatalogueProgramType = "higher_qual_self_acc"
+	JurisdictionalRecProg CatalogueProgramType = "jurisdictional_rec_prog"
+	NatAccreditedQual     CatalogueProgramType = "nat_accredited_qual"
+	NatCourseSelfManAcc   CatalogueProgramType = "nat_course_self_man_acc"
+	NatRecSkillSet        CatalogueProgramType = "nat_rec_skill_set"
+	OtherProgram          CatalogueProgramType = "other_program"
+)
+
+// Valid indicates whether the value is a known member of the CatalogueProgramType enum.
+func (e CatalogueProgramType) Valid() bool {
+	switch e {
+	case HigherQualSelfAcc:
+		return true
+	case JurisdictionalRecProg:
+		return true
+	case NatAccreditedQual:
+		return true
+	case NatCourseSelfManAcc:
+		return true
+	case NatRecSkillSet:
+		return true
+	case OtherProgram:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for HealthStatus.
 const (
@@ -89,6 +225,152 @@ func (e GetBreakGlassAssetParamsName) Valid() bool {
 	}
 }
 
+// CatalogueCheck Something to review before reporting to STARS.
+type CatalogueCheck struct {
+	Field   string `json:"field"`
+	Message string `json:"message"`
+
+	// Rule The VET Information Standard rule, such as BRDG00090.
+	Rule string `json:"rule"`
+
+	// Severity warning - a STARS warning or data quality rule.
+	// needed_unless_listed - required unless training.gov.au (or, for a
+	// subject's hours, NCVER's list of agreed hours) supplies it.
+	Severity CatalogueCheckSeverity `json:"severity"`
+}
+
+// CatalogueCheckSeverity warning - a STARS warning or data quality rule.
+// needed_unless_listed - required unless training.gov.au (or, for a
+// subject's hours, NCVER's list of agreed hours) supplies it.
+type CatalogueCheckSeverity string
+
+// CatalogueKind A program (qualification, course or skill set) or a subject (unit of competency, accredited unit or module).
+type CatalogueKind string
+
+// CatalogueLevelOfEducation Program level of education (DEPR0003), from ASCED.
+type CatalogueLevelOfEducation string
+
+// CatalogueMember defines model for CatalogueMember.
+type CatalogueMember struct {
+	// Core False for an elective.
+	Core    bool             `json:"core"`
+	Product CatalogueProduct `json:"product"`
+}
+
+// CatalogueNewProduct defines model for CatalogueNewProduct.
+type CatalogueNewProduct struct {
+	// Details The details staff maintain. Fields left out are not recorded.
+	// program_type, level_of_education and occupation_identifier apply to
+	// programs only. Elements are named after the VET Information Standard.
+	Details CatalogueProductDetails `json:"details"`
+
+	// Kind A program (qualification, course or skill set) or a subject (unit of competency, accredited unit or module).
+	Kind CatalogueKind `json:"kind"`
+
+	// ReferenceNumber Program or subject reference number (DEPR0011), 1 to 25 letters and digits.
+	ReferenceNumber string `json:"reference_number"`
+}
+
+// CatalogueProduct defines model for CatalogueProduct.
+type CatalogueProduct struct {
+	CreatedAt time.Time `json:"created_at"`
+
+	// Details The details staff maintain. Fields left out are not recorded.
+	// program_type, level_of_education and occupation_identifier apply to
+	// programs only. Elements are named after the VET Information Standard.
+	Details CatalogueProductDetails `json:"details"`
+
+	// Id Program UID (DEPR0023) or Subject UID (DEPR0027). Never changes.
+	Id openapi_types.UUID `json:"id"`
+
+	// Kind A program (qualification, course or skill set) or a subject (unit of competency, accredited unit or module).
+	Kind CatalogueKind `json:"kind"`
+
+	// ReferenceNumber Program or subject reference number (DEPR0011), as entered. Never changes.
+	ReferenceNumber string    `json:"reference_number"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+// CatalogueProductDetail defines model for CatalogueProductDetail.
+type CatalogueProductDetail struct {
+	Checks []CatalogueCheck `json:"checks"`
+
+	// PartOf For a subject, the programs that include it.
+	PartOf  []CatalogueMember `json:"part_of"`
+	Product CatalogueProduct  `json:"product"`
+
+	// Subjects For a program, its subjects. Empty for a subject.
+	Subjects []CatalogueMember `json:"subjects"`
+}
+
+// CatalogueProductDetails The details staff maintain. Fields left out are not recorded.
+// program_type, level_of_education and occupation_identifier apply to
+// programs only. Elements are named after the VET Information Standard.
+type CatalogueProductDetails struct {
+	// Active False once the RTO no longer offers it. Products are never deleted.
+	Active bool `json:"active"`
+
+	// FieldOfEducation Program (4 digits, DEPR0004) or subject (6 digits, DEPR0002) field of education code.
+	FieldOfEducation *string `json:"field_of_education,omitempty"`
+
+	// LevelOfEducation Program level of education (DEPR0003), from ASCED.
+	LevelOfEducation *CatalogueLevelOfEducation `json:"level_of_education,omitempty"`
+
+	// Name Program or subject name (DEPR0009).
+	Name string `json:"name"`
+
+	// NominalHours Nominal hours (DEPR0005). Required for a program; at most 6000 for a program and 1500 for a subject.
+	NominalHours *int `json:"nominal_hours,omitempty"`
+
+	// OccupationIdentifier Occupation identifier (DEPR0001) - an OSCA code, GEN19, GEN20 or NONVET.
+	OccupationIdentifier *string `json:"occupation_identifier,omitempty"`
+
+	// ProgramType Program type (DEPR0015).
+	ProgramType *CatalogueProgramType `json:"program_type,omitempty"`
+
+	// Vocational Vocational education indicator (DEPR0022).
+	Vocational *bool `json:"vocational,omitempty"`
+}
+
+// CatalogueProductForm The add and edit forms. kind and reference_number are read only when
+// adding. Blank fields are not recorded. vocational is yes, no or
+// blank; active is present when ticked (edit only).
+type CatalogueProductForm struct {
+	Active               *string `json:"active,omitempty"`
+	FieldOfEducation     *string `json:"field_of_education,omitempty"`
+	Kind                 *string `json:"kind,omitempty"`
+	LevelOfEducation     *string `json:"level_of_education,omitempty"`
+	Name                 string  `json:"name"`
+	NominalHours         *string `json:"nominal_hours,omitempty"`
+	OccupationIdentifier *string `json:"occupation_identifier,omitempty"`
+	ProgramType          *string `json:"program_type,omitempty"`
+	ReferenceNumber      *string `json:"reference_number,omitempty"`
+	Vocational           *string `json:"vocational,omitempty"`
+}
+
+// CatalogueProductList defines model for CatalogueProductList.
+type CatalogueProductList struct {
+	Products []CatalogueProduct `json:"products"`
+
+	// Truncated More products matched than were returned. Narrow the filter.
+	Truncated bool `json:"truncated"`
+}
+
+// CatalogueProgramSubject defines model for CatalogueProgramSubject.
+type CatalogueProgramSubject struct {
+	Core bool `json:"core"`
+}
+
+// CatalogueProgramType Program type (DEPR0015).
+type CatalogueProgramType string
+
+// CatalogueSubjectForm defines model for CatalogueSubjectForm.
+type CatalogueSubjectForm struct {
+	// Core core or elective.
+	Core                   *string `json:"core,omitempty"`
+	SubjectReferenceNumber string  `json:"subject_reference_number"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	Error string `json:"error"`
@@ -111,6 +393,14 @@ type Me struct {
 	UserId      openapi_types.UUID `json:"user_id"`
 }
 
+// ValidationError defines model for ValidationError.
+type ValidationError struct {
+	Error string `json:"error"`
+
+	// Fields What is wrong, by field name.
+	Fields map[string]string `json:"fields"`
+}
+
 // WebAuthnCredential The browser's PublicKeyCredential, serialised as JSON with base64url
 // binary fields (the shape of PublicKeyCredential.toJSON()). The server's
 // WebAuthn library parses and verifies the whole of it.
@@ -129,6 +419,29 @@ type WebAuthnCredentialType string
 // WebAuthnOptions WebAuthn ceremony options, as produced by the server's WebAuthn library.
 type WebAuthnOptions struct {
 	PublicKey map[string]any `json:"publicKey"`
+}
+
+// CatalogueIncludeInactive defines model for CatalogueIncludeInactive.
+type CatalogueIncludeInactive = bool
+
+// CatalogueProductID defines model for CatalogueProductID.
+type CatalogueProductID = openapi_types.UUID
+
+// CatalogueQuery defines model for CatalogueQuery.
+type CatalogueQuery = string
+
+// CatalogueSubjectID defines model for CatalogueSubjectID.
+type CatalogueSubjectID = openapi_types.UUID
+
+// ListCatalogueProductsParams defines parameters for ListCatalogueProducts.
+type ListCatalogueProductsParams struct {
+	Kind *CatalogueKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// Q Part of a reference number or name, case ignored.
+	Q *CatalogueQuery `form:"q,omitempty" json:"q,omitempty"`
+
+	// IncludeInactive Also list products the RTO no longer offers.
+	IncludeInactive *CatalogueIncludeInactive `form:"include_inactive,omitempty" json:"include_inactive,omitempty"`
 }
 
 // GetAssetParamsName defines parameters for GetAsset.
@@ -165,6 +478,31 @@ type PostBreakGlassLoginFinishParams struct {
 	UnderscoreUnderscoreHostSmsPasskey *string `form:"__Host-sms_passkey,omitempty" json:"__Host-sms_passkey,omitempty"`
 }
 
+// GetCataloguePageParams defines parameters for GetCataloguePage.
+type GetCataloguePageParams struct {
+	Kind *CatalogueKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// Q Part of a reference number or name, case ignored.
+	Q *CatalogueQuery `form:"q,omitempty" json:"q,omitempty"`
+
+	// IncludeInactive Also list products the RTO no longer offers.
+	IncludeInactive *CatalogueIncludeInactive `form:"include_inactive,omitempty" json:"include_inactive,omitempty"`
+}
+
+// GetCatalogueNewPageParams defines parameters for GetCatalogueNewPage.
+type GetCatalogueNewPageParams struct {
+	Kind *CatalogueKind `form:"kind,omitempty" json:"kind,omitempty"`
+}
+
+// CreateCatalogueProductJSONRequestBody defines body for CreateCatalogueProduct for application/json ContentType.
+type CreateCatalogueProductJSONRequestBody = CatalogueNewProduct
+
+// UpdateCatalogueProductJSONRequestBody defines body for UpdateCatalogueProduct for application/json ContentType.
+type UpdateCatalogueProductJSONRequestBody = CatalogueProductDetails
+
+// PutCatalogueProgramSubjectJSONRequestBody defines body for PutCatalogueProgramSubject for application/json ContentType.
+type PutCatalogueProgramSubjectJSONRequestBody = CatalogueProgramSubject
+
 // PostBreakGlassEnrolFinishJSONRequestBody defines body for PostBreakGlassEnrolFinish for application/json ContentType.
 type PostBreakGlassEnrolFinishJSONRequestBody = WebAuthnCredential
 
@@ -174,11 +512,38 @@ type PostBreakGlassEnrolOptionsJSONRequestBody PostBreakGlassEnrolOptionsJSONBod
 // PostBreakGlassLoginFinishJSONRequestBody defines body for PostBreakGlassLoginFinish for application/json ContentType.
 type PostBreakGlassLoginFinishJSONRequestBody = WebAuthnCredential
 
+// PostCatalogueNewPageFormdataRequestBody defines body for PostCatalogueNewPage for application/x-www-form-urlencoded ContentType.
+type PostCatalogueNewPageFormdataRequestBody = CatalogueProductForm
+
+// PostCatalogueEditPageFormdataRequestBody defines body for PostCatalogueEditPage for application/x-www-form-urlencoded ContentType.
+type PostCatalogueEditPageFormdataRequestBody = CatalogueProductForm
+
+// PostCatalogueSubjectPageFormdataRequestBody defines body for PostCatalogueSubjectPage for application/x-www-form-urlencoded ContentType.
+type PostCatalogueSubjectPageFormdataRequestBody = CatalogueSubjectForm
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetHome Home page
 	// (GET /)
 	GetHome(w http.ResponseWriter, r *http.Request)
+	// ListCatalogueProducts List programs and subjects
+	// (GET /api/catalogue/products)
+	ListCatalogueProducts(w http.ResponseWriter, r *http.Request, params ListCatalogueProductsParams)
+	// CreateCatalogueProduct Add a program or subject
+	// (POST /api/catalogue/products)
+	CreateCatalogueProduct(w http.ResponseWriter, r *http.Request)
+	// GetCatalogueProduct A program or subject, with its subjects or programs and its checks
+	// (GET /api/catalogue/products/{id})
+	GetCatalogueProduct(w http.ResponseWriter, r *http.Request, id CatalogueProductID)
+	// UpdateCatalogueProduct Replace a program's or subject's details
+	// (PUT /api/catalogue/products/{id})
+	UpdateCatalogueProduct(w http.ResponseWriter, r *http.Request, id CatalogueProductID)
+	// DeleteCatalogueProgramSubject Take a subject out of a program
+	// (DELETE /api/catalogue/products/{id}/subjects/{subjectId})
+	DeleteCatalogueProgramSubject(w http.ResponseWriter, r *http.Request, id CatalogueProductID, subjectId CatalogueSubjectID)
+	// PutCatalogueProgramSubject Add a subject to a program, or change whether it is core
+	// (PUT /api/catalogue/products/{id}/subjects/{subjectId})
+	PutCatalogueProgramSubject(w http.ResponseWriter, r *http.Request, id CatalogueProductID, subjectId CatalogueSubjectID)
 	// GetAsset The shared stylesheet and script used by every page
 	// (GET /assets/{name})
 	GetAsset(w http.ResponseWriter, r *http.Request, name GetAssetParamsName)
@@ -212,6 +577,30 @@ type ServerInterface interface {
 	// PostBreakGlassLoginOptions Start a break-glass sign-in
 	// (POST /break-glass/login/options)
 	PostBreakGlassLoginOptions(w http.ResponseWriter, r *http.Request)
+	// GetCataloguePage Catalogue page
+	// (GET /catalogue)
+	GetCataloguePage(w http.ResponseWriter, r *http.Request, params GetCataloguePageParams)
+	// GetCatalogueNewPage Form to add a program or subject
+	// (GET /catalogue/new)
+	GetCatalogueNewPage(w http.ResponseWriter, r *http.Request, params GetCatalogueNewPageParams)
+	// PostCatalogueNewPage Add a program or subject from the form
+	// (POST /catalogue/new)
+	PostCatalogueNewPage(w http.ResponseWriter, r *http.Request)
+	// GetCatalogueProductPage A program's or subject's page
+	// (GET /catalogue/{id})
+	GetCatalogueProductPage(w http.ResponseWriter, r *http.Request, id CatalogueProductID)
+	// GetCatalogueEditPage Form to change a program or subject
+	// (GET /catalogue/{id}/edit)
+	GetCatalogueEditPage(w http.ResponseWriter, r *http.Request, id CatalogueProductID)
+	// PostCatalogueEditPage Change a program or subject from the form
+	// (POST /catalogue/{id}/edit)
+	PostCatalogueEditPage(w http.ResponseWriter, r *http.Request, id CatalogueProductID)
+	// PostCatalogueSubjectPage Add a subject, by reference number, to a program from the form
+	// (POST /catalogue/{id}/subjects)
+	PostCatalogueSubjectPage(w http.ResponseWriter, r *http.Request, id CatalogueProductID)
+	// PostCatalogueSubjectRemovePage Take a subject out of a program from the form
+	// (POST /catalogue/{id}/subjects/{subjectId}/remove)
+	PostCatalogueSubjectRemovePage(w http.ResponseWriter, r *http.Request, id CatalogueProductID, subjectId CatalogueSubjectID)
 	// GetHealthz Liveness probe
 	// (GET /healthz)
 	GetHealthz(w http.ResponseWriter, r *http.Request)
@@ -237,6 +626,201 @@ func (siw *ServerInterfaceWrapper) GetHome(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetHome(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCatalogueProducts operation middleware
+func (siw *ServerInterfaceWrapper) ListCatalogueProducts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCatalogueProductsParams
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_inactive" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_inactive", r.URL.Query(), &params.IncludeInactive, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_inactive"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_inactive", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCatalogueProducts(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCatalogueProduct operation middleware
+func (siw *ServerInterfaceWrapper) CreateCatalogueProduct(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCatalogueProduct(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCatalogueProduct operation middleware
+func (siw *ServerInterfaceWrapper) GetCatalogueProduct(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CatalogueProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCatalogueProduct(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateCatalogueProduct operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCatalogueProduct(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CatalogueProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCatalogueProduct(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCatalogueProgramSubject operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCatalogueProgramSubject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CatalogueProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subjectId" -------------
+	var subjectId CatalogueSubjectID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subjectId", r.PathValue("subjectId"), &subjectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subjectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCatalogueProgramSubject(w, r, id, subjectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutCatalogueProgramSubject operation middleware
+func (siw *ServerInterfaceWrapper) PutCatalogueProgramSubject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CatalogueProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subjectId" -------------
+	var subjectId CatalogueSubjectID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subjectId", r.PathValue("subjectId"), &subjectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subjectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutCatalogueProgramSubject(w, r, id, subjectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -547,6 +1131,251 @@ func (siw *ServerInterfaceWrapper) PostBreakGlassLoginOptions(w http.ResponseWri
 	handler.ServeHTTP(w, r)
 }
 
+// GetCataloguePage operation middleware
+func (siw *ServerInterfaceWrapper) GetCataloguePage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetCataloguePageParams
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "include_inactive" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "include_inactive", r.URL.Query(), &params.IncludeInactive, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "include_inactive"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "include_inactive", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCataloguePage(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCatalogueNewPage operation middleware
+func (siw *ServerInterfaceWrapper) GetCatalogueNewPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetCatalogueNewPageParams
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCatalogueNewPage(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostCatalogueNewPage operation middleware
+func (siw *ServerInterfaceWrapper) PostCatalogueNewPage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostCatalogueNewPage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCatalogueProductPage operation middleware
+func (siw *ServerInterfaceWrapper) GetCatalogueProductPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CatalogueProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCatalogueProductPage(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCatalogueEditPage operation middleware
+func (siw *ServerInterfaceWrapper) GetCatalogueEditPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CatalogueProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCatalogueEditPage(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostCatalogueEditPage operation middleware
+func (siw *ServerInterfaceWrapper) PostCatalogueEditPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CatalogueProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostCatalogueEditPage(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostCatalogueSubjectPage operation middleware
+func (siw *ServerInterfaceWrapper) PostCatalogueSubjectPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CatalogueProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostCatalogueSubjectPage(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostCatalogueSubjectRemovePage operation middleware
+func (siw *ServerInterfaceWrapper) PostCatalogueSubjectRemovePage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id CatalogueProductID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "subjectId" -------------
+	var subjectId CatalogueSubjectID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "subjectId", r.PathValue("subjectId"), &subjectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subjectId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostCatalogueSubjectRemovePage(w, r, id, subjectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetHealthz operation middleware
 func (siw *ServerInterfaceWrapper) GetHealthz(w http.ResponseWriter, r *http.Request) {
 
@@ -724,6 +1553,20 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/break-glass/login/options", wrapper.PostBreakGlassLoginOptions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/break-glass/login/finish", wrapper.PostBreakGlassLoginFinish)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me", wrapper.GetMe)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/catalogue/products", wrapper.ListCatalogueProducts)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/catalogue/products", wrapper.CreateCatalogueProduct)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/catalogue/products/{id}", wrapper.GetCatalogueProduct)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/catalogue/products/{id}", wrapper.UpdateCatalogueProduct)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/catalogue/products/{id}/subjects/{subjectId}", wrapper.DeleteCatalogueProgramSubject)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/catalogue/products/{id}/subjects/{subjectId}", wrapper.PutCatalogueProgramSubject)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/catalogue", wrapper.GetCataloguePage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/catalogue/new", wrapper.GetCatalogueNewPage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/catalogue/new", wrapper.PostCatalogueNewPage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/catalogue/{id}", wrapper.GetCatalogueProductPage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/catalogue/{id}/edit", wrapper.GetCatalogueEditPage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/catalogue/{id}/edit", wrapper.PostCatalogueEditPage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/catalogue/{id}/subjects", wrapper.PostCatalogueSubjectPage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/catalogue/{id}/subjects/{subjectId}/remove", wrapper.PostCatalogueSubjectRemovePage)
 
 	return m
 }
@@ -759,6 +1602,272 @@ func (response GetHome200TexthtmlResponse) VisitGetHomeResponse(w http.ResponseW
 		defer closer.Close()
 	}
 	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ListCatalogueProductsRequestObject struct {
+	Params ListCatalogueProductsParams
+}
+
+type ListCatalogueProductsResponseObject interface {
+	VisitListCatalogueProductsResponse(w http.ResponseWriter) error
+}
+
+type ListCatalogueProducts200JSONResponse CatalogueProductList
+
+func (response ListCatalogueProducts200JSONResponse) VisitListCatalogueProductsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCatalogueProducts422JSONResponse ValidationError
+
+func (response ListCatalogueProducts422JSONResponse) VisitListCatalogueProductsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCatalogueProductRequestObject struct {
+	Body *CreateCatalogueProductJSONRequestBody
+}
+
+type CreateCatalogueProductResponseObject interface {
+	VisitCreateCatalogueProductResponse(w http.ResponseWriter) error
+}
+
+type CreateCatalogueProduct201ResponseHeaders struct {
+	Location *string
+}
+
+type CreateCatalogueProduct201JSONResponse struct {
+	Body    CatalogueProduct
+	Headers CreateCatalogueProduct201ResponseHeaders
+}
+
+func (response CreateCatalogueProduct201JSONResponse) VisitCreateCatalogueProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCatalogueProduct409JSONResponse Error
+
+func (response CreateCatalogueProduct409JSONResponse) VisitCreateCatalogueProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCatalogueProduct422JSONResponse ValidationError
+
+func (response CreateCatalogueProduct422JSONResponse) VisitCreateCatalogueProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCatalogueProductRequestObject struct {
+	Id CatalogueProductID `json:"id"`
+}
+
+type GetCatalogueProductResponseObject interface {
+	VisitGetCatalogueProductResponse(w http.ResponseWriter) error
+}
+
+type GetCatalogueProduct200JSONResponse CatalogueProductDetail
+
+func (response GetCatalogueProduct200JSONResponse) VisitGetCatalogueProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCatalogueProduct404JSONResponse Error
+
+func (response GetCatalogueProduct404JSONResponse) VisitGetCatalogueProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCatalogueProductRequestObject struct {
+	Id   CatalogueProductID `json:"id"`
+	Body *UpdateCatalogueProductJSONRequestBody
+}
+
+type UpdateCatalogueProductResponseObject interface {
+	VisitUpdateCatalogueProductResponse(w http.ResponseWriter) error
+}
+
+type UpdateCatalogueProduct200JSONResponse CatalogueProduct
+
+func (response UpdateCatalogueProduct200JSONResponse) VisitUpdateCatalogueProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCatalogueProduct404JSONResponse Error
+
+func (response UpdateCatalogueProduct404JSONResponse) VisitUpdateCatalogueProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCatalogueProduct422JSONResponse ValidationError
+
+func (response UpdateCatalogueProduct422JSONResponse) VisitUpdateCatalogueProductResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCatalogueProgramSubjectRequestObject struct {
+	Id        CatalogueProductID `json:"id"`
+	SubjectId CatalogueSubjectID `json:"subjectId"`
+}
+
+type DeleteCatalogueProgramSubjectResponseObject interface {
+	VisitDeleteCatalogueProgramSubjectResponse(w http.ResponseWriter) error
+}
+
+type DeleteCatalogueProgramSubject204Response struct {
+}
+
+func (response DeleteCatalogueProgramSubject204Response) VisitDeleteCatalogueProgramSubjectResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteCatalogueProgramSubject404JSONResponse Error
+
+func (response DeleteCatalogueProgramSubject404JSONResponse) VisitDeleteCatalogueProgramSubjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutCatalogueProgramSubjectRequestObject struct {
+	Id        CatalogueProductID `json:"id"`
+	SubjectId CatalogueSubjectID `json:"subjectId"`
+	Body      *PutCatalogueProgramSubjectJSONRequestBody
+}
+
+type PutCatalogueProgramSubjectResponseObject interface {
+	VisitPutCatalogueProgramSubjectResponse(w http.ResponseWriter) error
+}
+
+type PutCatalogueProgramSubject204Response struct {
+}
+
+func (response PutCatalogueProgramSubject204Response) VisitPutCatalogueProgramSubjectResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type PutCatalogueProgramSubject404JSONResponse Error
+
+func (response PutCatalogueProgramSubject404JSONResponse) VisitPutCatalogueProgramSubjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutCatalogueProgramSubject422JSONResponse ValidationError
+
+func (response PutCatalogueProgramSubject422JSONResponse) VisitPutCatalogueProgramSubjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
 	return err
 }
 
@@ -1414,6 +2523,401 @@ func (response PostBreakGlassLoginOptions503JSONResponse) VisitPostBreakGlassLog
 	return err
 }
 
+type GetCataloguePageRequestObject struct {
+	Params GetCataloguePageParams
+}
+
+type GetCataloguePageResponseObject interface {
+	VisitGetCataloguePageResponse(w http.ResponseWriter) error
+}
+
+type GetCataloguePage200TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetCataloguePage200TexthtmlResponse) VisitGetCataloguePageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetCatalogueNewPageRequestObject struct {
+	Params GetCatalogueNewPageParams
+}
+
+type GetCatalogueNewPageResponseObject interface {
+	VisitGetCatalogueNewPageResponse(w http.ResponseWriter) error
+}
+
+type GetCatalogueNewPage200TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetCatalogueNewPage200TexthtmlResponse) VisitGetCatalogueNewPageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type PostCatalogueNewPageRequestObject struct {
+	Body *PostCatalogueNewPageFormdataRequestBody
+}
+
+type PostCatalogueNewPageResponseObject interface {
+	VisitPostCatalogueNewPageResponse(w http.ResponseWriter) error
+}
+
+type PostCatalogueNewPage303ResponseHeaders struct {
+	Location *string
+}
+
+type PostCatalogueNewPage303Response struct {
+	Headers PostCatalogueNewPage303ResponseHeaders
+}
+
+func (response PostCatalogueNewPage303Response) VisitPostCatalogueNewPageResponse(w http.ResponseWriter) error {
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	w.WriteHeader(303)
+	return nil
+}
+
+type PostCatalogueNewPage422TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response PostCatalogueNewPage422TexthtmlResponse) VisitPostCatalogueNewPageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(422)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetCatalogueProductPageRequestObject struct {
+	Id CatalogueProductID `json:"id"`
+}
+
+type GetCatalogueProductPageResponseObject interface {
+	VisitGetCatalogueProductPageResponse(w http.ResponseWriter) error
+}
+
+type GetCatalogueProductPage200TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetCatalogueProductPage200TexthtmlResponse) VisitGetCatalogueProductPageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetCatalogueProductPage404TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetCatalogueProductPage404TexthtmlResponse) VisitGetCatalogueProductPageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(404)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetCatalogueEditPageRequestObject struct {
+	Id CatalogueProductID `json:"id"`
+}
+
+type GetCatalogueEditPageResponseObject interface {
+	VisitGetCatalogueEditPageResponse(w http.ResponseWriter) error
+}
+
+type GetCatalogueEditPage200TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetCatalogueEditPage200TexthtmlResponse) VisitGetCatalogueEditPageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetCatalogueEditPage404TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetCatalogueEditPage404TexthtmlResponse) VisitGetCatalogueEditPageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(404)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type PostCatalogueEditPageRequestObject struct {
+	Id   CatalogueProductID `json:"id"`
+	Body *PostCatalogueEditPageFormdataRequestBody
+}
+
+type PostCatalogueEditPageResponseObject interface {
+	VisitPostCatalogueEditPageResponse(w http.ResponseWriter) error
+}
+
+type PostCatalogueEditPage303ResponseHeaders struct {
+	Location *string
+}
+
+type PostCatalogueEditPage303Response struct {
+	Headers PostCatalogueEditPage303ResponseHeaders
+}
+
+func (response PostCatalogueEditPage303Response) VisitPostCatalogueEditPageResponse(w http.ResponseWriter) error {
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	w.WriteHeader(303)
+	return nil
+}
+
+type PostCatalogueEditPage404TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response PostCatalogueEditPage404TexthtmlResponse) VisitPostCatalogueEditPageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(404)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type PostCatalogueEditPage422TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response PostCatalogueEditPage422TexthtmlResponse) VisitPostCatalogueEditPageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(422)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type PostCatalogueSubjectPageRequestObject struct {
+	Id   CatalogueProductID `json:"id"`
+	Body *PostCatalogueSubjectPageFormdataRequestBody
+}
+
+type PostCatalogueSubjectPageResponseObject interface {
+	VisitPostCatalogueSubjectPageResponse(w http.ResponseWriter) error
+}
+
+type PostCatalogueSubjectPage303ResponseHeaders struct {
+	Location *string
+}
+
+type PostCatalogueSubjectPage303Response struct {
+	Headers PostCatalogueSubjectPage303ResponseHeaders
+}
+
+func (response PostCatalogueSubjectPage303Response) VisitPostCatalogueSubjectPageResponse(w http.ResponseWriter) error {
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	w.WriteHeader(303)
+	return nil
+}
+
+type PostCatalogueSubjectPage404TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response PostCatalogueSubjectPage404TexthtmlResponse) VisitPostCatalogueSubjectPageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(404)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type PostCatalogueSubjectPage422TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response PostCatalogueSubjectPage422TexthtmlResponse) VisitPostCatalogueSubjectPageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(422)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type PostCatalogueSubjectRemovePageRequestObject struct {
+	Id        CatalogueProductID `json:"id"`
+	SubjectId CatalogueSubjectID `json:"subjectId"`
+}
+
+type PostCatalogueSubjectRemovePageResponseObject interface {
+	VisitPostCatalogueSubjectRemovePageResponse(w http.ResponseWriter) error
+}
+
+type PostCatalogueSubjectRemovePage303ResponseHeaders struct {
+	Location *string
+}
+
+type PostCatalogueSubjectRemovePage303Response struct {
+	Headers PostCatalogueSubjectRemovePage303ResponseHeaders
+}
+
+func (response PostCatalogueSubjectRemovePage303Response) VisitPostCatalogueSubjectRemovePageResponse(w http.ResponseWriter) error {
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	w.WriteHeader(303)
+	return nil
+}
+
+type PostCatalogueSubjectRemovePage404TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response PostCatalogueSubjectRemovePage404TexthtmlResponse) VisitPostCatalogueSubjectRemovePageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(404)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
 type GetHealthzRequestObject struct {
 }
 
@@ -1496,6 +3000,24 @@ type StrictServerInterface interface {
 	// GetHome Home page
 	// (GET /)
 	GetHome(ctx context.Context, request GetHomeRequestObject) (GetHomeResponseObject, error)
+	// ListCatalogueProducts List programs and subjects
+	// (GET /api/catalogue/products)
+	ListCatalogueProducts(ctx context.Context, request ListCatalogueProductsRequestObject) (ListCatalogueProductsResponseObject, error)
+	// CreateCatalogueProduct Add a program or subject
+	// (POST /api/catalogue/products)
+	CreateCatalogueProduct(ctx context.Context, request CreateCatalogueProductRequestObject) (CreateCatalogueProductResponseObject, error)
+	// GetCatalogueProduct A program or subject, with its subjects or programs and its checks
+	// (GET /api/catalogue/products/{id})
+	GetCatalogueProduct(ctx context.Context, request GetCatalogueProductRequestObject) (GetCatalogueProductResponseObject, error)
+	// UpdateCatalogueProduct Replace a program's or subject's details
+	// (PUT /api/catalogue/products/{id})
+	UpdateCatalogueProduct(ctx context.Context, request UpdateCatalogueProductRequestObject) (UpdateCatalogueProductResponseObject, error)
+	// DeleteCatalogueProgramSubject Take a subject out of a program
+	// (DELETE /api/catalogue/products/{id}/subjects/{subjectId})
+	DeleteCatalogueProgramSubject(ctx context.Context, request DeleteCatalogueProgramSubjectRequestObject) (DeleteCatalogueProgramSubjectResponseObject, error)
+	// PutCatalogueProgramSubject Add a subject to a program, or change whether it is core
+	// (PUT /api/catalogue/products/{id}/subjects/{subjectId})
+	PutCatalogueProgramSubject(ctx context.Context, request PutCatalogueProgramSubjectRequestObject) (PutCatalogueProgramSubjectResponseObject, error)
 	// GetAsset The shared stylesheet and script used by every page
 	// (GET /assets/{name})
 	GetAsset(ctx context.Context, request GetAssetRequestObject) (GetAssetResponseObject, error)
@@ -1529,6 +3051,30 @@ type StrictServerInterface interface {
 	// PostBreakGlassLoginOptions Start a break-glass sign-in
 	// (POST /break-glass/login/options)
 	PostBreakGlassLoginOptions(ctx context.Context, request PostBreakGlassLoginOptionsRequestObject) (PostBreakGlassLoginOptionsResponseObject, error)
+	// GetCataloguePage Catalogue page
+	// (GET /catalogue)
+	GetCataloguePage(ctx context.Context, request GetCataloguePageRequestObject) (GetCataloguePageResponseObject, error)
+	// GetCatalogueNewPage Form to add a program or subject
+	// (GET /catalogue/new)
+	GetCatalogueNewPage(ctx context.Context, request GetCatalogueNewPageRequestObject) (GetCatalogueNewPageResponseObject, error)
+	// PostCatalogueNewPage Add a program or subject from the form
+	// (POST /catalogue/new)
+	PostCatalogueNewPage(ctx context.Context, request PostCatalogueNewPageRequestObject) (PostCatalogueNewPageResponseObject, error)
+	// GetCatalogueProductPage A program's or subject's page
+	// (GET /catalogue/{id})
+	GetCatalogueProductPage(ctx context.Context, request GetCatalogueProductPageRequestObject) (GetCatalogueProductPageResponseObject, error)
+	// GetCatalogueEditPage Form to change a program or subject
+	// (GET /catalogue/{id}/edit)
+	GetCatalogueEditPage(ctx context.Context, request GetCatalogueEditPageRequestObject) (GetCatalogueEditPageResponseObject, error)
+	// PostCatalogueEditPage Change a program or subject from the form
+	// (POST /catalogue/{id}/edit)
+	PostCatalogueEditPage(ctx context.Context, request PostCatalogueEditPageRequestObject) (PostCatalogueEditPageResponseObject, error)
+	// PostCatalogueSubjectPage Add a subject, by reference number, to a program from the form
+	// (POST /catalogue/{id}/subjects)
+	PostCatalogueSubjectPage(ctx context.Context, request PostCatalogueSubjectPageRequestObject) (PostCatalogueSubjectPageResponseObject, error)
+	// PostCatalogueSubjectRemovePage Take a subject out of a program from the form
+	// (POST /catalogue/{id}/subjects/{subjectId}/remove)
+	PostCatalogueSubjectRemovePage(ctx context.Context, request PostCatalogueSubjectRemovePageRequestObject) (PostCatalogueSubjectRemovePageResponseObject, error)
 	// GetHealthz Liveness probe
 	// (GET /healthz)
 	GetHealthz(ctx context.Context, request GetHealthzRequestObject) (GetHealthzResponseObject, error)
@@ -1599,6 +3145,183 @@ func (sh *strictHandler) GetHome(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHomeResponseObject); ok {
 		if err := validResponse.VisitGetHomeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCatalogueProducts operation middleware
+func (sh *strictHandler) ListCatalogueProducts(w http.ResponseWriter, r *http.Request, params ListCatalogueProductsParams) {
+	var request ListCatalogueProductsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCatalogueProducts(ctx, request.(ListCatalogueProductsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCatalogueProducts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCatalogueProductsResponseObject); ok {
+		if err := validResponse.VisitListCatalogueProductsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateCatalogueProduct operation middleware
+func (sh *strictHandler) CreateCatalogueProduct(w http.ResponseWriter, r *http.Request) {
+	var request CreateCatalogueProductRequestObject
+
+	var body CreateCatalogueProductJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateCatalogueProduct(ctx, request.(CreateCatalogueProductRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateCatalogueProduct")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateCatalogueProductResponseObject); ok {
+		if err := validResponse.VisitCreateCatalogueProductResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCatalogueProduct operation middleware
+func (sh *strictHandler) GetCatalogueProduct(w http.ResponseWriter, r *http.Request, id CatalogueProductID) {
+	var request GetCatalogueProductRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCatalogueProduct(ctx, request.(GetCatalogueProductRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCatalogueProduct")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCatalogueProductResponseObject); ok {
+		if err := validResponse.VisitGetCatalogueProductResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateCatalogueProduct operation middleware
+func (sh *strictHandler) UpdateCatalogueProduct(w http.ResponseWriter, r *http.Request, id CatalogueProductID) {
+	var request UpdateCatalogueProductRequestObject
+
+	request.Id = id
+
+	var body UpdateCatalogueProductJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateCatalogueProduct(ctx, request.(UpdateCatalogueProductRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateCatalogueProduct")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateCatalogueProductResponseObject); ok {
+		if err := validResponse.VisitUpdateCatalogueProductResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteCatalogueProgramSubject operation middleware
+func (sh *strictHandler) DeleteCatalogueProgramSubject(w http.ResponseWriter, r *http.Request, id CatalogueProductID, subjectId CatalogueSubjectID) {
+	var request DeleteCatalogueProgramSubjectRequestObject
+
+	request.Id = id
+	request.SubjectId = subjectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteCatalogueProgramSubject(ctx, request.(DeleteCatalogueProgramSubjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteCatalogueProgramSubject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteCatalogueProgramSubjectResponseObject); ok {
+		if err := validResponse.VisitDeleteCatalogueProgramSubjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutCatalogueProgramSubject operation middleware
+func (sh *strictHandler) PutCatalogueProgramSubject(w http.ResponseWriter, r *http.Request, id CatalogueProductID, subjectId CatalogueSubjectID) {
+	var request PutCatalogueProgramSubjectRequestObject
+
+	request.Id = id
+	request.SubjectId = subjectId
+
+	var body PutCatalogueProgramSubjectJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutCatalogueProgramSubject(ctx, request.(PutCatalogueProgramSubjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutCatalogueProgramSubject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutCatalogueProgramSubjectResponseObject); ok {
+		if err := validResponse.VisitPutCatalogueProgramSubjectResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1903,6 +3626,246 @@ func (sh *strictHandler) PostBreakGlassLoginOptions(w http.ResponseWriter, r *ht
 	}
 }
 
+// GetCataloguePage operation middleware
+func (sh *strictHandler) GetCataloguePage(w http.ResponseWriter, r *http.Request, params GetCataloguePageParams) {
+	var request GetCataloguePageRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCataloguePage(ctx, request.(GetCataloguePageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCataloguePage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCataloguePageResponseObject); ok {
+		if err := validResponse.VisitGetCataloguePageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCatalogueNewPage operation middleware
+func (sh *strictHandler) GetCatalogueNewPage(w http.ResponseWriter, r *http.Request, params GetCatalogueNewPageParams) {
+	var request GetCatalogueNewPageRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCatalogueNewPage(ctx, request.(GetCatalogueNewPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCatalogueNewPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCatalogueNewPageResponseObject); ok {
+		if err := validResponse.VisitGetCatalogueNewPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostCatalogueNewPage operation middleware
+func (sh *strictHandler) PostCatalogueNewPage(w http.ResponseWriter, r *http.Request) {
+	var request PostCatalogueNewPageRequestObject
+
+	if err := r.ParseForm(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode formdata: %w", err))
+		return
+	}
+	var body PostCatalogueNewPageFormdataRequestBody
+	if err := runtime.BindForm(&body, r.Form, nil, nil); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't bind formdata: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostCatalogueNewPage(ctx, request.(PostCatalogueNewPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostCatalogueNewPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostCatalogueNewPageResponseObject); ok {
+		if err := validResponse.VisitPostCatalogueNewPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCatalogueProductPage operation middleware
+func (sh *strictHandler) GetCatalogueProductPage(w http.ResponseWriter, r *http.Request, id CatalogueProductID) {
+	var request GetCatalogueProductPageRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCatalogueProductPage(ctx, request.(GetCatalogueProductPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCatalogueProductPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCatalogueProductPageResponseObject); ok {
+		if err := validResponse.VisitGetCatalogueProductPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCatalogueEditPage operation middleware
+func (sh *strictHandler) GetCatalogueEditPage(w http.ResponseWriter, r *http.Request, id CatalogueProductID) {
+	var request GetCatalogueEditPageRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCatalogueEditPage(ctx, request.(GetCatalogueEditPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCatalogueEditPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCatalogueEditPageResponseObject); ok {
+		if err := validResponse.VisitGetCatalogueEditPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostCatalogueEditPage operation middleware
+func (sh *strictHandler) PostCatalogueEditPage(w http.ResponseWriter, r *http.Request, id CatalogueProductID) {
+	var request PostCatalogueEditPageRequestObject
+
+	request.Id = id
+
+	if err := r.ParseForm(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode formdata: %w", err))
+		return
+	}
+	var body PostCatalogueEditPageFormdataRequestBody
+	if err := runtime.BindForm(&body, r.Form, nil, nil); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't bind formdata: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostCatalogueEditPage(ctx, request.(PostCatalogueEditPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostCatalogueEditPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostCatalogueEditPageResponseObject); ok {
+		if err := validResponse.VisitPostCatalogueEditPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostCatalogueSubjectPage operation middleware
+func (sh *strictHandler) PostCatalogueSubjectPage(w http.ResponseWriter, r *http.Request, id CatalogueProductID) {
+	var request PostCatalogueSubjectPageRequestObject
+
+	request.Id = id
+
+	if err := r.ParseForm(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode formdata: %w", err))
+		return
+	}
+	var body PostCatalogueSubjectPageFormdataRequestBody
+	if err := runtime.BindForm(&body, r.Form, nil, nil); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't bind formdata: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostCatalogueSubjectPage(ctx, request.(PostCatalogueSubjectPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostCatalogueSubjectPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostCatalogueSubjectPageResponseObject); ok {
+		if err := validResponse.VisitPostCatalogueSubjectPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostCatalogueSubjectRemovePage operation middleware
+func (sh *strictHandler) PostCatalogueSubjectRemovePage(w http.ResponseWriter, r *http.Request, id CatalogueProductID, subjectId CatalogueSubjectID) {
+	var request PostCatalogueSubjectRemovePageRequestObject
+
+	request.Id = id
+	request.SubjectId = subjectId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostCatalogueSubjectRemovePage(ctx, request.(PostCatalogueSubjectRemovePageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostCatalogueSubjectRemovePage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostCatalogueSubjectRemovePageResponseObject); ok {
+		if err := validResponse.VisitPostCatalogueSubjectRemovePageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetHealthz operation middleware
 func (sh *strictHandler) GetHealthz(w http.ResponseWriter, r *http.Request) {
 	var request GetHealthzRequestObject
@@ -1980,53 +3943,97 @@ func (sh *strictHandler) GetReadyz(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"7Fpdc9u20v4rO3zfmTgzFK04bqdVrxwnp/GpHWcsp+ciylgQsRIRkwALgFLYjP77mQVIkZIofyR2m0lP",
-	"LxqLBBbYj+fB7oKfg1hluZIorQkGnwONJlfSoPtxqdQZk+UF/lGg8e85mliL3Aolg0FwwSxCKjJhkcPe",
-	"+FNPM4s992AcwtHLC+j3+z89HYBNhIE4FSgtJMyAoT+sUpAxWY6krlYANfVDr4XkEVyg1SWwqUUNNkGQ",
-	"RTZBTYMMxkpyAzMxRxmNZBAGCTKO2m3Szesd0Tz6aeIEM0Z/ZUKKrMiCwbMwsGWOwSAQ0uIMdbCk/8Jq",
-	"rJPySmvl5jPOBSnM0rda5aitIPNMWWowDPLWo88B1nMq6cZqIWcBSSYdhUYeDN5Xwz6sNqEmHzG2wTIM",
-	"XiNLbXLPVY1ltnB/oSTt3gfqOgiDQrI5EymbpNhaa8eWKhldezrDe+6HC5OnrLySLMMOY4QBZkyknW9y",
-	"1JkwRijpJAmLmekcWD1gWrOSfmuV4j2nFAb1leA0dqp0xmwwCIpC8OA2W9UTa0XCdY3rzaxr02XZ/+Dk",
-	"qLCJPNbIUVrB0m2MXSYIE60WBvUTA2+LSSri37BspoRgUAuWCoMcmIF/D8/fwELYBCbM4I+HhU5HciIk",
-	"0yVMBabcwB6hySQsRwJTh8zIKhKz9/RpBLQBg3pO649kvWVIxUSTyJxpgwaY5DBHLaYCjQPrIlGpEy+s",
-	"B+h6jLDCJrRWzKzSR9ayOMlQWodS9ukU5Yxg8Pwg3Paj55FXnyxKMu0FmiK1bZc3BhZ8Q+BB//CnkHig",
-	"fvCsYwHNFifdE7eHVnzZubp/0KAyd4buXWN5Ox6bMGwtclMMnbuA6SDplcdi1JgpWYLyQ0OKllwrXsTI",
-	"YVKCbXkaNh0dbbkwr+OmQ/kNbZqh2yoQ62JcaGHLIbGvF27Q4Yb+FKRFrNS1IGN4Ugmurl4rY3smM1f1",
-	"0AbhuaClHKELOVXbNnk1R012QM3oCXCMU6aryG1QC8JCpYYBIWH8qde8HEcjeV5LMA5xqrCgJALTCBqn",
-	"BSFyj6Msybocp6xILSFqoWDO0oJgo5GOP2d1PhjJkezB2FtrPACpwIiZ7AkJEpEjj+BcpiVMlYbEnRTk",
-	"v0kFP+c+P3wkAaapWoCwBtNp5MTSO+RXQo4HwGQJ/jcJJ0ILYZEwi3N/1goNjsQi2tIRxYxNUPtdgzDA",
-	"WlYKwRRxQsE0NrYgBjEDjYyPQ5hpJi3ykbSJVsUs8UKBGb822ZR2PTwbuoW8W2r9W/5hqVFAnjekETRp",
-	"BsQpM+SbkVxPP2CvlX6MpZI4DkFpYNWMRaJMlbsAy/OUaCtHPZJVlsI412hMBEerBKfKUmCG1sDhwc+e",
-	"ZMetbGPstBhWLhMGznOUJy/hWEmJsYU9Yj2lxZ9eq1hx9G5ykt7+dvwqBDqIkfw5klLJGFcMXEUk2d6D",
-	"tGcEb71w1D0VKyiP5HgbJGPwQPKUnIoYK/JaTdfBIDg7uWyQRj+IzIRN6eeb30/OhjD0joYzJtkMiblh",
-	"WBqLWRAGc9QeukE/ehb1abLKUbJcBIPgeXQQPSMqYTZxQN+n/83QboN06GNEFTYkIKrpFLWpIzyCYR1C",
-	"7u1MI7mFoomi2RswFcaajXAOwmAVV8Tywa9oX6uszbNuXwf9Pv0TK2mrc8niJ7uf2CxdTyo3eXwZdpzg",
-	"icoQcjbDyBNekWVMl8EgeF2/CMKgzS7BoCJN97wJ7GAQUDA7KfvMGLRm/zN5atmy45aCRzTQWV2zDK3L",
-	"k99XzEqeaLxdZzAr8ra6wLClbn2YsTyPYmOC0P310XQdaR/uZlMSc6NJQz/uI5szb9gv8ICzVUTBeNg/",
-	"3A62N6pmMT9szUmXPl3SyMHYMkWTIFrHuV4EOKaflICOwL7YnYVN9mOWphMWX++EBW3Go9WWRP9zwVGD",
-	"Ri40xtZAghorznBUkhXGQsZsnGyzQqpmYsUJvzj0nLwEq65RPvFQY7bQGIIwpqAzghVcoIwxHEn8lAsq",
-	"zyQHR1Tu1KtSQO5kSUdVK96KNTKLfAcGKdk4rnXvjtQ/CtRlE6pEn0E7NFvp2mH/5x87UqxuQc5OuyQd",
-	"/HB3Qb6u+xJBN6Q3zkf3EroJu+f9g53s6piUmLPzsCDnriIrWq+yT1XMbJWi3QTdIdresVfvZtQ6aD7b",
-	"IAh3NvuF9j+azdX+X+M0GAT/t990Mfb9W7Pv6/cONqjP5ykTKXIPFY3M+CjVGCvNm9yEIt6C1UykIUhl",
-	"QaMttETuueTg5137WLlgf7OPsgyDH/rP/zpFhXEbj5WcilmhkbtMyHbySMwkjZ04k8QJ8k0u/JeQwiT1",
-	"MXx3mqsnNEznA3sXzV2sCM0qt9eLy/MnZnvHVfj6ilZp20vFnDLOnTQHNmEWJkLyalZlJbeMMHWxfQNN",
-	"nVaIvB1ktRK1Dtu7/wsw9Y8L0aFl2j5QhKrCqZ4r0xGjr1YxhFUlJKiBidrVSEpi6Bg0TpHptYF1Fr4V",
-	"YW+VqUOMVu4+B+9UC3/NcfH8pmQ8guNd+qyfF3XQt3LfRw729SgQMwneiPfOxCYa2XVvRpXiTWn1Cxr2",
-	"qxv1qNVDTVHOiHDi8s2qV8GMucayzkPrNoDrAaLkuRLSGphgqhabKHnR6Li2wFfa6+5FSWO9RyhPKsN8",
-	"XWHytxUcQ+/OacWBLfM6F5mv9RFKrdKdRy91LZDDVKvMLa8k9qzIqF0iryHXQlpf7oxNZvzm/N6cWGqC",
-	"XCZ+8BPjiwmiwyqfendxClPNZhlKG4JRVLwT+7vOU3Uv5AsV3+Wo55HeqxaM0pCq2WxnMdGE1iun6aOi",
-	"02lN6nQW+G8rhK6PehAH7k9dLrb7fPq93ZBf67g/MVBbxNexbL7OKBG8I44pcvew2Tx5tfvY2rC5zxPv",
-	"f4JV69//BHOR8ULx8sGylo7rmeVyuck+y63gOuwu2muuFsaZm28ch99cnXSBM2Fs1YGtiqVvvua53KBL",
-	"xjMhvRpKb6eZW8TL5ujvmnEBTSjeEauthXdBVjXXNN2YPU4wvjYdqFtx6V591VAYIWfEn0X+tEq9qDQ1",
-	"1G7H5gLH9V3Ih9XarYppvA28ukwiIcyCreljdXt0hzqpgw7q66kvR+o9LqCdnTaI49nBbRd/G3dWXkjH",
-	"fdUdGKD/4BxU268j5Dvub48rl5+3bvo+ry7hBvA5iqLlcuOWGNYuib91dqpTDMJ0Ia+lWsjQ92GVBteb",
-	"/A7pCvaGZ8Ort+9enJ4cX727OH3aXfpqx9xILqGbugelMddLuV/mUW2g3VH2SQdt1t1nJUrbupa8Lbtw",
-	"3Zf/ZRc39XK7Ow3fMpo3erLfe5pRNVHZmox7N6zugNNb040LnzLAWsawKrP8bA/WO+QMd4JuOxP4pg7N",
-	"Koi+4zPzjWoXIS69/Eck9e5QfGiw+Q9w/rzhAiNX2mGGWX8MahWjMbRfXUgp5CyClwqr3VPaDxxzlBxl",
-	"LNBEnV8qVIs+Inj8Ervc0FKC0U3Lpq1P6YtcGuA+TPqSNkeGLZNuGeAMH1P3M7ypBdv+WKr1UYmjx0ZJ",
-	"E6190+bSktXXbO8/LD+0zbUtettkq++2vH00Ml7eHnaLBN0nW/VHfSJGujmBhEmerjppJgQh47TglCq2",
-	"p3BmGbGcvxJlcUKfEXeG5IXfz98SkW5tqkhJw0ap6KGZafcO3rgbYcbLX4A18C19VbL6/jqCl2iZSN0H",
-	"f1Xrcus2eQ1HpJn4CiAtl/8dAA==",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

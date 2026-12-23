@@ -9,17 +9,39 @@ import (
 // each role may do is defined here, in code, so it is reviewed like code.
 const (
 	RoleAdministrator = "administrator"
+	// RoleCatalogueManager maintains the catalogue of training products.
+	RoleCatalogueManager = "catalogue_manager"
 )
 
 // Permissions. Operations require them through x-permission in the OpenAPI
 // contract.
+//
+// The catalogue's permissions are spelt out here rather than imported, so
+// identity does not depend on the catalogue module. A test checks every
+// permission in the contract is granted by some role.
 const (
 	PermUsersRead   = "identity:users:read"
 	PermRolesManage = "identity:roles:manage"
+
+	PermCatalogueRead   = "catalogue:read"
+	PermCatalogueManage = "catalogue:manage"
 )
 
 var rolePermissions = map[string][]string{
-	RoleAdministrator: {PermUsersRead, PermRolesManage},
+	RoleAdministrator:    {PermUsersRead, PermRolesManage, PermCatalogueRead, PermCatalogueManage},
+	RoleCatalogueManager: {PermCatalogueRead, PermCatalogueManage},
+}
+
+// GrantedPermissions lists every permission some role grants, sorted.
+func GrantedPermissions() []string {
+	perms := map[string]bool{}
+	for _, ps := range rolePermissions {
+		for _, p := range ps {
+			perms[p] = true
+		}
+	}
+
+	return slices.Sorted(maps.Keys(perms))
 }
 
 // Roles lists the roles that can be assigned, sorted.

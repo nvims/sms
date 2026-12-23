@@ -1,0 +1,13 @@
+{{define "main"}}
+<div class="narrow">
+<h1>Add to the catalogue</h1>
+<p>What are you adding?</p>
+<ul class="choices">
+{{- range .}}
+<li><a class="button" href="/catalogue/new?kind={{.Value}}">{{.Label}}</a> <span class="muted">{{.Hint}}</span></li>
+{{- end}}
+</ul>
+<p class="muted">Add subjects first: a program's subjects are chosen from the catalogue.</p>
+<p><a href="/catalogue">Cancel</a></p>
+</div>
+{{end}}

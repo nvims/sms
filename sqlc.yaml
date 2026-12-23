@@ -49,3 +49,13 @@ sql:
         out: internal/identity/internal/identitydb
         sql_package: pgx/v5
         omit_unused_structs: true
+
+  - engine: postgresql
+    schema: internal/platform/migrate/sql
+    queries: internal/catalogue/queries.sql
+    gen:
+      go:
+        package: cataloguedb
+        out: internal/catalogue/internal/cataloguedb
+        sql_package: pgx/v5
+        omit_unused_structs: true
