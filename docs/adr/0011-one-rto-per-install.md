@@ -1,6 +1,6 @@
 # 11. One RTO per install: hosted services run one isolated install per RTO; the RTO's identity comes from configuration
 
-- Status: Proposed
+- Status: Accepted (2026-12-23)
 - Date proposed: 2026-12-23
 - Decided by the maintainer: one RTO per install. A national or hosted
   service runs one isolated install and database per RTO (multi-instance),

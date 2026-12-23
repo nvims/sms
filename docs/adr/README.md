@@ -16,7 +16,7 @@ within them.
 | [0007](0007-server-rendered-pages-and-shared-layout.md) | Server-rendered pages in one shared layout | Accepted |
 | [0008](0008-rate-limiting-sign-in.md) | Rate limiting the sign-in endpoints: in-process, per client, declared in the contract | Accepted |
 | [0009](0009-catalogue-of-training-products.md) | The catalogue of training products: programs and subjects, as the VET Information Standard defines them | Accepted |
-| [0011](0011-one-rto-per-install.md) | One RTO per install: hosted services run one isolated install per RTO; the RTO's identity comes from configuration | Proposed |
+| [0011](0011-one-rto-per-install.md) | One RTO per install: hosted services run one isolated install per RTO; the RTO's identity comes from configuration | Accepted |
 
 ## When to write one
 
