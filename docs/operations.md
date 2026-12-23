@@ -87,6 +87,19 @@ HTTPS (or on `localhost` during development).
 Migrations only move forward in production. Each has a `Down` section for
 development, but restoring the backup is the way back.
 
+## Protecting personal details at rest
+
+The database holds student records: names, dates of birth, USIs and
+contact details. The SMS does not encrypt them itself (ADR 0012), so every
+install must:
+
+- keep the PostgreSQL data directory on an encrypted disk or volume (for
+  example LUKS, BitLocker, or the cloud provider's encrypted volumes);
+- let only the SMS reach PostgreSQL: no published database port, and
+  `sslmode=verify-full` if it is on another host;
+- encrypt backups (below), and keep them only as long as the RTO's
+  retention obligations require.
+
 ## Backups
 
 [DATABASE.md](DATABASE.md) describes what each schema holds.
@@ -134,6 +147,10 @@ sms users                                                   # issuer, subject an
 sms roles grant  https://accounts.google.com <subject> administrator
 sms roles revoke https://accounts.google.com <subject> administrator
 ```
+
+The roles are `administrator`, `catalogue_manager`, `student_viewer` (looks
+students up) and `student_officer` (adds and changes students).
+[security.md](security.md#roles-and-permissions) lists what each permits.
 
 A role can be granted before the person first signs in. Every change is an
 audit event. Removing someone at the identity provider stops new sign-ins,

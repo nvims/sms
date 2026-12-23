@@ -1,0 +1,59 @@
+{{define "main"}}
+{{- $s := .Student}}
+<h1>{{$s.Name}}</h1>
+<dl class="facts">
+<dt>Student identifier</dt><dd>{{$s.StudentIdentifier}}</dd>
+<dt>Title</dt><dd>{{with $s.PersonTitle}}{{.}}{{else}}<span class="muted">Not recorded</span>{{end}}</dd>
+<dt>First given name</dt><dd>{{with $s.FirstGivenName}}{{.}}{{else}}<span class="muted">None</span>{{end}}</dd>
+<dt>Other given name</dt><dd>{{with $s.OtherGivenName}}{{.}}{{else}}<span class="muted">None</span>{{end}}</dd>
+<dt>Family name</dt><dd>{{with $s.FamilyName}}{{.}}{{else}}<span class="muted">None</span>{{end}}</dd>
+<dt>Date of birth</dt><dd>{{with $s.DateOfBirthText}}{{.}}{{if ne $s.DateOfBirthAccuracy "year_month_day"}} <span class="muted">({{$s.DateOfBirthAccuracyLabel}})</span>{{end}}{{else}}<span class="muted">Not recorded</span>{{end}}</dd>
+<dt>Gender</dt><dd>{{with $s.Gender}}{{$s.GenderLabel}}{{else}}<span class="muted">Not recorded</span>{{end}}</dd>
+<dt>USI</dt><dd>{{if $s.USIExempt}}Individual exemption (INDIV){{else}}{{with $s.USI}}<code>{{.}}</code>{{else}}<span class="muted">Not recorded</span>{{end}}{{end}}</dd>
+</dl>
+
+<h2>Contact</h2>
+<dl class="facts">
+<dt>Email</dt><dd>{{with $s.EmailPrimary}}{{.}}{{else}}<span class="muted">Not recorded</span>{{end}}</dd>
+<dt>Other email</dt><dd>{{with $s.EmailSecondary}}{{.}}{{else}}<span class="muted">Not recorded</span>{{end}}</dd>
+<dt>Mobile</dt><dd>{{with $s.MobilePhone}}{{.}}{{else}}<span class="muted">Not recorded</span>{{end}}</dd>
+<dt>Home phone</dt><dd>{{with $s.HomePhone}}{{.}}{{else}}<span class="muted">Not recorded</span>{{end}}</dd>
+<dt>Work phone</dt><dd>{{with $s.WorkPhone}}{{.}}{{else}}<span class="muted">Not recorded</span>{{end}}</dd>
+</dl>
+
+<details class="ids">
+<summary>For STARS</summary>
+<p class="muted">The identifier STARS knows this student by. It never changes.</p>
+<dl class="facts">
+<dt>Student UID</dt><dd><code>{{$s.ID}}</code></dd>
+</dl>
+</details>
+{{- if .CanManage}}
+<p><a class="button" href="/students/{{$s.ID}}/edit">Change details</a></p>
+{{- end}}
+
+{{- if or .Warnings .NeededLater}}
+<section aria-labelledby="checks-heading">
+<h2 id="checks-heading">Before reporting to STARS</h2>
+{{- if .Warnings}}
+<p class="notice">STARS will warn about this:</p>
+<ul>
+{{- range .Warnings}}
+<li>{{.Message}} <span class="muted">(rule {{.Rule}})</span>
+{{- if .Students}} See {{range $i, $r := .Students}}{{if $i}}, {{end}}<a href="/students/{{$r.ID}}">student {{$r.StudentIdentifier}}</a>{{end}}.{{end}}</li>
+{{- end}}
+</ul>
+{{- end}}
+{{- if .NeededLater}}
+<p>Needed later:</p>
+<ul>
+{{- range .NeededLater}}
+<li>{{.Message}} <span class="muted">(rule {{.Rule}})</span></li>
+{{- end}}
+</ul>
+{{- end}}
+</section>
+{{- end}}
+
+<p><a href="/students">Back to students</a></p>
+{{end}}

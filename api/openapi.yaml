@@ -698,6 +698,233 @@ paths:
             text/html:
               schema: { type: string }
 
+  # Students (ADR 0012): identity and contact details, as the VET
+  # Information Standard 1.0.0 defines them. Every view of a student, and
+  # every list, is recorded in the audit trail. JSON for scripts, then the
+  # pages.
+  /api/students:
+    get:
+      operationId: listStudents
+      summary: List or search students
+      description: |
+        Ordered by family name. At most 200; `truncated` says if more
+        matched. Recorded in the audit trail as a list view, without the
+        search text.
+      x-permission: students:read
+      security:
+        - session: []
+      parameters:
+        - $ref: "#/components/parameters/StudentQuery"
+      responses:
+        "200":
+          description: The matching students.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentList" }
+        "422":
+          description: The search is invalid.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
+    post:
+      operationId: createStudent
+      summary: Add a student
+      description: Leave out student_identifier to have one assigned.
+      x-permission: students:manage
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StudentDetails" }
+      responses:
+        "201":
+          description: Added.
+          headers:
+            Location:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Student" }
+        "409":
+          description: Another student has this student identifier or USI.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: The details break a rule; `fields` says which.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
+
+  /api/students/{id}:
+    parameters:
+      - $ref: "#/components/parameters/StudentID"
+    get:
+      operationId: getStudent
+      summary: A student, with the checks on their data
+      description: Recorded in the audit trail as a record view.
+      x-permission: students:read
+      security:
+        - session: []
+      responses:
+        "200":
+          description: The student.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StudentDetail" }
+        "404":
+          description: No such student.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    put:
+      operationId: updateStudent
+      summary: Replace a student's details
+      description: Every detail is replaced; leave a field out to clear it. The student identifier is required.
+      x-permission: students:manage
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StudentDetails" }
+      responses:
+        "200":
+          description: The student as they now are.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Student" }
+        "404":
+          description: No such student.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "409":
+          description: Another student has this student identifier or USI.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: The details break a rule; `fields` says which.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationError" }
+
+  /students:
+    get:
+      operationId: getStudentsPage
+      summary: Students page
+      description: Recorded in the audit trail as a list view, without the search text.
+      x-permission: students:read
+      parameters:
+        - $ref: "#/components/parameters/StudentQuery"
+      responses:
+        "200":
+          description: The list of students, with a search form.
+          content:
+            text/html:
+              schema: { type: string }
+
+  /students/new:
+    get:
+      operationId: getStudentNewPage
+      summary: Form to add a student
+      x-permission: students:manage
+      responses:
+        "200":
+          description: The form.
+          content:
+            text/html:
+              schema: { type: string }
+    post:
+      operationId: postStudentNewPage
+      summary: Add a student from the form
+      x-permission: students:manage
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/StudentForm" }
+      responses:
+        "303":
+          description: Added; redirects to the student's page.
+          headers:
+            Location:
+              schema: { type: string }
+        "422":
+          description: The form again, with the problems marked.
+          content:
+            text/html:
+              schema: { type: string }
+
+  /students/{id}:
+    parameters:
+      - $ref: "#/components/parameters/StudentID"
+    get:
+      operationId: getStudentPage
+      summary: A student's page
+      description: Recorded in the audit trail as a record view.
+      x-permission: students:read
+      responses:
+        "200":
+          description: The student and the checks on their data.
+          content:
+            text/html:
+              schema: { type: string }
+        "404":
+          description: No such student.
+          content:
+            text/html:
+              schema: { type: string }
+
+  /students/{id}/edit:
+    parameters:
+      - $ref: "#/components/parameters/StudentID"
+    get:
+      operationId: getStudentEditPage
+      summary: Form to change a student
+      description: Recorded in the audit trail as a record view.
+      x-permission: students:manage
+      responses:
+        "200":
+          description: The form.
+          content:
+            text/html:
+              schema: { type: string }
+        "404":
+          description: No such student.
+          content:
+            text/html:
+              schema: { type: string }
+    post:
+      operationId: postStudentEditPage
+      summary: Change a student from the form
+      x-permission: students:manage
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/StudentForm" }
+      responses:
+        "303":
+          description: Saved; redirects to the student's page.
+          headers:
+            Location:
+              schema: { type: string }
+        "404":
+          description: No such student.
+          content:
+            text/html:
+              schema: { type: string }
+        "422":
+          description: The form again, with the problems marked.
+          content:
+            text/html:
+              schema: { type: string }
+
 components:
   parameters:
     CatalogueProductID:
@@ -724,6 +951,17 @@ components:
       in: query
       description: Also list products the RTO no longer offers.
       schema: { type: boolean }
+    StudentID:
+      name: id
+      in: path
+      required: true
+      description: The Student UID (DESH0045).
+      schema: { type: string, format: uuid }
+    StudentQuery:
+      name: q
+      in: query
+      description: Part of a name or student identifier, or a whole USI, case ignored.
+      schema: { type: string, maxLength: 100 }
 
   responses:
     TooManyRequests:
@@ -933,6 +1171,174 @@ components:
           description: "core or elective."
           type: string
           maxLength: 16
+
+    StudentGender:
+      description: |
+        Gender (DESH0011): female (woman or female), male (man or male),
+        non_binary, different_term (I use a different term) or
+        prefer_not_to_answer.
+      type: string
+      enum: [female, male, non_binary, different_term, prefer_not_to_answer]
+
+    StudentDateOfBirthAccuracy:
+      description: Date of birth accuracy code (DESH0044).
+      type: string
+      enum: [year_month_day, year_month_only, year_only]
+
+    StudentDetails:
+      description: |
+        The details staff maintain, named after the VET Information
+        Standard. Fields left out are not recorded. A first given name or
+        family name is required.
+      type: object
+      additionalProperties: false
+      required: [usi_exempt]
+      properties:
+        student_identifier:
+          description: Student identifier (DESH0030_02), up to 10 characters. Assigned when left out of a new student.
+          type: string
+          maxLength: 10
+        person_title:
+          description: Person title (DESH0021).
+          type: string
+          maxLength: 4
+        first_given_name:
+          description: First given name (DESH0010).
+          type: string
+          maxLength: 40
+        other_given_name:
+          description: Other given name (DESH0019). Needs a first given name.
+          type: string
+          maxLength: 40
+        family_name:
+          description: Family name (DESH0009).
+          type: string
+          maxLength: 40
+        date_of_birth:
+          description: Date of birth (DESH0002). Needs date_of_birth_accuracy.
+          type: string
+          format: date
+        date_of_birth_accuracy: { $ref: "#/components/schemas/StudentDateOfBirthAccuracy" }
+        gender: { $ref: "#/components/schemas/StudentGender" }
+        usi:
+          description: Unique student identifier (DESH0030_06), 10 letters and digits.
+          type: string
+          maxLength: 16
+        usi_exempt:
+          description: |
+            An individual exemption from the Student Identifiers Registrar,
+            reported to STARS as INDIV. Staff must have sighted the
+            exemption letter. The USI is then left out.
+          type: boolean
+        email_primary:
+          description: Email address primary (DELN0009).
+          type: string
+          maxLength: 80
+        email_secondary:
+          description: Email address secondary (DELN0033).
+          type: string
+          maxLength: 80
+        home_phone:
+          description: Home telephone number (DELN0031_01).
+          type: string
+          maxLength: 20
+        mobile_phone:
+          description: Mobile telephone number (DELN0031_02).
+          type: string
+          maxLength: 20
+        work_phone:
+          description: Work telephone number (DELN0031_03).
+          type: string
+          maxLength: 20
+
+    Student:
+      type: object
+      additionalProperties: false
+      required: [id, details, created_at, updated_at]
+      properties:
+        id:
+          description: Student UID (DESH0045). Never changes.
+          type: string
+          format: uuid
+        details: { $ref: "#/components/schemas/StudentDetails" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    StudentRef:
+      description: Another student, without their personal details.
+      type: object
+      additionalProperties: false
+      required: [id, student_identifier]
+      properties:
+        id: { type: string, format: uuid }
+        student_identifier: { type: string }
+
+    StudentCheck:
+      description: Something to review before reporting to STARS.
+      type: object
+      additionalProperties: false
+      required: [rule, severity, field, message, students]
+      properties:
+        rule:
+          description: The VET Information Standard rule, such as BRDG00199.
+          type: string
+        severity:
+          description: |
+            warning - a STARS warning or data quality rule.
+            needed_later - needed before the student completes, not to start.
+          type: string
+          enum: [warning, needed_later]
+        field: { type: string }
+        message: { type: string }
+        students:
+          description: For a possible duplicate, the other students. Otherwise empty.
+          type: array
+          items: { $ref: "#/components/schemas/StudentRef" }
+
+    StudentDetail:
+      type: object
+      additionalProperties: false
+      required: [student, checks]
+      properties:
+        student: { $ref: "#/components/schemas/Student" }
+        checks:
+          type: array
+          items: { $ref: "#/components/schemas/StudentCheck" }
+
+    StudentList:
+      type: object
+      additionalProperties: false
+      required: [students, truncated]
+      properties:
+        students:
+          type: array
+          items: { $ref: "#/components/schemas/Student" }
+        truncated:
+          description: More students matched than were returned. Narrow the search.
+          type: boolean
+
+    StudentForm:
+      description: |
+        The add and edit forms. Blank fields are not recorded; a blank
+        student identifier on the add form has one assigned. date_of_birth
+        is YYYY-MM-DD. usi_exempt is present when ticked.
+      type: object
+      properties:
+        student_identifier: { type: string, maxLength: 16 }
+        person_title: { type: string, maxLength: 16 }
+        first_given_name: { type: string, maxLength: 64 }
+        other_given_name: { type: string, maxLength: 64 }
+        family_name: { type: string, maxLength: 64 }
+        date_of_birth: { type: string, maxLength: 16 }
+        date_of_birth_accuracy: { type: string, maxLength: 32 }
+        gender: { type: string, maxLength: 32 }
+        usi: { type: string, maxLength: 16 }
+        usi_exempt: { type: string, maxLength: 8 }
+        email_primary: { type: string, maxLength: 120 }
+        email_secondary: { type: string, maxLength: 120 }
+        home_phone: { type: string, maxLength: 32 }
+        mobile_phone: { type: string, maxLength: 32 }
+        work_phone: { type: string, maxLength: 32 }
 
     Error:
       type: object

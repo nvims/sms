@@ -18,6 +18,7 @@ within them.
 | [0009](0009-catalogue-of-training-products.md) | The catalogue of training products: programs and subjects, as the VET Information Standard defines them | Accepted |
 | [0010](0010-program-and-subject-offerings.md) | Program and subject offerings: one per product, created with it, linked through the program's subjects | Accepted |
 | [0011](0011-one-rto-per-install.md) | One RTO per install: hosted services run one isolated install per RTO; the RTO's identity comes from configuration | Accepted |
+| [0012](0012-student-records.md) | Student records: identity and contact details first, separate read and edit roles, every view audited | Proposed |
 
 ## When to write one
 

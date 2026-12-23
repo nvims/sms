@@ -76,13 +76,18 @@ code.
 
 | Role | Permissions |
 | ---- | ----------- |
-| `administrator` | `identity:users:read`, `identity:roles:manage`, `catalogue:read`, `catalogue:manage` |
+| `administrator` | `identity:users:read`, `identity:roles:manage`, `catalogue:read`, `catalogue:manage`, `students:read`, `students:manage` |
 | `catalogue_manager` | `catalogue:read`, `catalogue:manage` |
+| `student_viewer` | `students:read` |
+| `student_officer` | `students:read`, `students:manage` |
 
 A role removed from the code but still assigned in the database grants
 nothing. A test in `cmd/sms` fails if a route or navigation link needs a
-permission that no role grants. New roles (for trainers, student services and compliance staff)
-arrive with the modules that need them.
+permission that no role grants. New roles (for trainers and compliance staff)
+arrive with the modules that need them. When Indigenous status and disability
+are added to student records, seeing them will need a separate
+`students:sensitive:read` permission that `student_viewer` never gets
+(ADR 0012).
 
 ## Routes
 
@@ -114,6 +119,10 @@ roles.
 | `POST /catalogue/{id}/subjects`, `POST /catalogue/{id}/subjects/{subjectId}/remove` | `catalogue:manage` | Add or remove a subject of a program |
 | `POST /api/catalogue/products`, `PUT /api/catalogue/products/{id}` | `catalogue:manage` | Add a product or replace its details, as JSON |
 | `PUT`/`DELETE /api/catalogue/products/{id}/subjects/{subjectId}` | `catalogue:manage` | Add, change or remove a subject of a program, as JSON |
+| `GET /students`, `GET /students/{id}` | `students:read` | Student list and search, and a student's page |
+| `GET /api/students`, `GET /api/students/{id}` | `students:read` | The same, as JSON |
+| `GET`/`POST /students/new`, `GET`/`POST /students/{id}/edit` | `students:manage` | Add a student, or change their details |
+| `POST /api/students`, `PUT /api/students/{id}` | `students:manage` | Add a student or replace their details, as JSON |
 
 Users and roles are managed only from the command line for now, which needs
 access to the server and its database settings. The administrator
@@ -136,7 +145,11 @@ goes. Every page is sent with:
 - `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and
   `Cross-Origin-Opener-Policy: same-origin`.
 
-Assets get `nosniff`, `no-referrer` and `Cache-Control: no-cache`.
+Assets get `nosniff`, `no-referrer` and `Cache-Control: no-cache`. Every
+other response, including JSON, gets `Cache-Control: no-store` by default,
+so student records are not kept by browsers or proxies. Student pages are
+titled by student identifier, not name, because titles are kept in browser
+history.
 Navigation links are hidden from people without the permission the linked
 route declares. That is presentation only: the route's own permission check
 is the access control.
@@ -195,7 +208,10 @@ details, cannot get in.
 | `record.deleted` | `breakglass reset` removes a passkey | `break_glass_reset` |
 | `record.created` (catalogue) | A program or subject is added | — (fields: `kind`, `reference_number`, `offering_id` and those recorded) |
 | `record.changed` | A program's or subject's details change, or a subject of a program is added, changed or removed | `subject_added`, `subject_changed`, `subject_removed` (fields name what changed, never the values) |
-| `record.viewed` | A training product's page or JSON detail is shown | — (operation names the route) |
+| `record.created` (students) | A student is added | — (fields: those recorded, including the assigned `student_identifier`) |
+| `record.changed` (students) | A student's details change | — (fields name what changed, never the values) |
+| `record.viewed` | A training product's or student's page, a student's edit form, or their JSON detail is shown | — (operation names the route) |
+| `record.viewed` (list) | A list or search of students is shown | `student_list` (no record ID; the search text is never stored) |
 | `stars.submitted` | Reserved for STARS submissions | — |
 
 The [audit package](../internal/audit/event.go) is the authority for these

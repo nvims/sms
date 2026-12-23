@@ -147,3 +147,25 @@ func TestServeShutsDownGracefully(t *testing.T) {
 		t.Errorf("Serve() error = %v", err)
 	}
 }
+
+func TestNoStoreIsTheDefault(t *testing.T) {
+	t.Parallel()
+
+	for name, tt := range map[string]struct {
+		handler http.HandlerFunc
+		want    string
+	}{
+		"handler sets nothing": {func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "{}") }, "no-store"},
+		"handler sets its own": {func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Cache-Control", "no-cache")
+			_, _ = io.WriteString(w, "body{}")
+		}, "no-cache"},
+	} {
+		rec := httptest.NewRecorder()
+		httpserver.NoStore(tt.handler).ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
+
+		if got := rec.Header().Get("Cache-Control"); got != tt.want {
+			t.Errorf("%s: Cache-Control = %q, want %q", name, got, tt.want)
+		}
+	}
+}

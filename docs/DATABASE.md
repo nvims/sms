@@ -1,7 +1,8 @@
 # Database
 
-The SMS keeps everything in one PostgreSQL 19 database: records, users,
-roles, sessions, passkeys, the outbox and the audit trail. This page
+The SMS keeps everything in one PostgreSQL 19 database: student records,
+the catalogue, users, roles, sessions, passkeys, the outbox and the audit
+trail. This page
 describes its layout as the migrations in
 [`internal/platform/migrate/sql/`](../internal/platform/migrate/sql/) leave
 it. Those files are the source of truth: if this page and a migration
@@ -13,7 +14,8 @@ disagree, the migration is right and this page needs fixing.
 - [audit: the audit trail](#audit-the-audit-trail)
 - [identity: users, roles, sessions and passkeys](#identity-users-roles-sessions-and-passkeys)
 - [catalogue: programs and subjects](#catalogue-programs-and-subjects)
-- [students and enrolments](#students-and-enrolments)
+- [students: student records](#students-student-records)
+- [enrolments](#enrolments)
 - [Migrations](#migrations)
 - [Working with the database](#working-with-the-database)
 
@@ -61,7 +63,7 @@ flowchart TB
         catalogue[("catalogue<br/>programs, subjects,<br/>offerings")]
         platform[("platform<br/>outbox")]
         audit[("audit<br/>events")]
-        students[("students<br/>(empty)")]
+        students[("students<br/>students")]
         enrolments[("enrolments<br/>(empty)")]
         public[("public<br/>schema_migrations")]
     end
@@ -70,10 +72,11 @@ flowchart TB
     cataloguemod --> catalogue
     platformmod --> platform
     auditmod --> audit
-    studentsmod -.-> students
+    studentsmod --> students
     enrolmentsmod -.-> enrolments
     identitymod -- "events" --> platform
     cataloguemod -- "events" --> platform
+    studentsmod -- "events" --> platform
 ```
 
 | Schema | Owner | Holds | Migration |
@@ -82,7 +85,7 @@ flowchart TB
 | `audit` | `internal/audit` | The append-only audit trail | 00002 |
 | `identity` | `internal/identity` | Users, role assignments, sessions, OIDC logins in progress, break-glass passkeys | 00003, 00004 |
 | `catalogue` | `internal/catalogue` | Programs and subjects, which subjects make up each program, and their offerings | 00005, 00006 |
-| `students` | `internal/students` | Nothing yet | 00001 |
+| `students` | `internal/students` | Students: identity and contact details | 00007 |
 | `enrolments` | `internal/enrolments` | Nothing yet | 00001 |
 | `public` | goose | `schema_migrations`: the migrations that have been applied | — |
 
@@ -372,25 +375,96 @@ erDiagram
   ordered list. `program_subjects_subject_idx` lists the programs a subject
   belongs to.
 
-## students and enrolments
+## students: student records
 
-These schemas exist but are empty. When they are built, the plan is:
+One row per student, with the identity and contact details of the VET
+Information Standard's Student grouping (ADR 0012). Addresses and the other
+student details (Indigenous status, disability, language and so on) come in
+later migrations. Everything in this table is personal information: see
+[operations.md](operations.md#protecting-personal-details-at-rest) for how an
+install must protect it.
 
 ```mermaid
 erDiagram
-    STUDENTS["students.* (planned)"] {
-        uuid id PK
+    STUDENTS["students.students"] {
+        uuid id PK "Student UID (DESH0045), never changes"
+        text student_identifier UK "DESH0030_02, unique ignoring case"
+        text person_title "DESH0021"
+        text first_given_name "DESH0010"
+        text other_given_name "DESH0019"
+        text family_name "DESH0009"
+        date date_of_birth "DESH0002"
+        text date_of_birth_accuracy "DESH0044"
+        text gender "DESH0011"
+        text usi UK "DESH0030_06, unique when present"
+        boolean usi_exempt "reported as INDIV"
+        text email_primary "DELN0009"
+        text email_secondary "DELN0033"
+        text home_phone "DELN0031_01"
+        text mobile_phone "DELN0031_02"
+        text work_phone "DELN0031_03"
+        timestamptz created_at
+        timestamptz updated_at
     }
+    SEQUENCE["students.student_identifier_seq"] {
+        bigint next "starts at 100001"
+    }
+
+    SEQUENCE ||..o{ STUDENTS : "assigns student_identifier when none is entered"
+```
+
+**What the database enforces on `students`:**
+
+| Rule | Constraint |
+|---|---|
+| Student identifier: up to 10 printable characters, no leading or trailing space | `CHECK` on format |
+| One student per student identifier, case ignored (BRDE00026) | Unique index on `upper(student_identifier)` |
+| One student per USI (BRDG00198) | Partial unique index on `usi` |
+| USI: 10 letters and digits, upper case | `CHECK (usi ~ '^[A-Z0-9]{10}$')` |
+| A first given name or family name (BRDE00010) | `CHECK` |
+| A first given name when there is an other given name (BRDG00226) | `CHECK` |
+| Title up to 4 characters, names up to 40, emails up to 80 (BRDG00332, BRDG00333), phones up to 20 | `CHECK`s on length |
+| A date of birth and its accuracy code go together (BRDG00006) | `CHECK` |
+| Gender and date of birth accuracy: the standard's code sets | `CHECK (… IN (…))` with 5 and 3 values |
+| Not both a USI and an exemption | `CHECK` |
+| The student identifier is not the USI (BRDG00114) | `CHECK` |
+
+- **Enforced in Go only.** The words and characters a name may not contain
+  (BRDE00009, BRDE00011, BRDE00015), the email format, and a date of birth
+  that is not in the future. The phone formats, a missing USI and possible
+  duplicates (BRDG00199) are checks shown on the student's page, not
+  refusals, because STARS only warns about them.
+- **Student identifiers.** When staff leave it blank, the service takes the
+  next value of `student_identifier_seq` that no student has. A failed
+  insert still uses up its value, so assigned numbers can have gaps.
+- **The USI's check character** is not verified here; STARS checks it
+  (BRDG00197).
+- **Never deleted.** Students are corrected, not removed: RTOs keep records
+  of qualifications issued for 30 years.
+- **Indexes:** the two unique indexes above, and
+  `(lower(family_name), lower(first_given_name), id)` for the ordered list.
+  Searches by part of a name scan the table, which is fine for an RTO's
+  numbers of students.
+
+## enrolments
+
+This schema exists but is empty. When it is built, the plan is:
+
+```mermaid
+erDiagram
     ENROLMENTS["enrolments.* (planned)"] {
         uuid id PK
         uuid student_id "students record, no FK"
         uuid offering_id "catalogue offering, no FK"
     }
+    STUDENTS["students.students"] {
+        uuid id PK
+    }
     OFFERINGS["catalogue.offerings"] {
         uuid id PK
     }
 
-    ENROLMENTS }o..|| STUDENTS : "by UUID"
+    ENROLMENTS }o..|| STUDENTS : "by UUID, through students.Service"
     ENROLMENTS }o..|| OFFERINGS : "by UUID, through catalogue.Service"
 ```
 
@@ -413,6 +487,7 @@ lock stops two runs at once.
 | `00004_identity_break_glass_passkeys.sql` | Passkeys, enrolment links and passkey ceremonies |
 | `00005_catalogue_training_products.sql` | Programs and subjects, and the subjects of each program |
 | `00006_catalogue_offerings.sql` | One offering per program and subject, backfilled for existing products |
+| `00007_students.sql` | Students, with the sequence that assigns student identifiers |
 
 **Adding a migration:**
 

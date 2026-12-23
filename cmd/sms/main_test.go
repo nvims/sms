@@ -80,7 +80,7 @@ func TestHandlerServesContractRoutesOnly(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 
 	// No pool: these requests carry no session cookie, so nothing touches it.
-	h, err := newHandler(fakeDB{}, identity.New(nil, fakeAuditor{}, log, identity.Options{}), newCatalogue(nil, fakeAuditor{}, log, testRenderer(false)), testRenderer(false), fakeAuditor{}, newLimits(nil), log)
+	h, err := newHandler(fakeDB{}, newModules(nil, identity.New(nil, fakeAuditor{}, log, identity.Options{}), fakeAuditor{}, log, testRenderer(false)), testRenderer(false), fakeAuditor{}, newLimits(nil), log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestHandlerRateLimits(t *testing.T) {
 
 	// Neither sign-in nor break-glass is configured, so these routes answer
 	// 503 without a database; the limit applies before the handler runs.
-	h, err := newHandler(fakeDB{}, identity.New(nil, fakeAuditor{}, log, identity.Options{}), newCatalogue(nil, fakeAuditor{}, log, testRenderer(false)), testRenderer(false), fakeAuditor{}, newLimits(nil), log)
+	h, err := newHandler(fakeDB{}, newModules(nil, identity.New(nil, fakeAuditor{}, log, identity.Options{}), fakeAuditor{}, log, testRenderer(false)), testRenderer(false), fakeAuditor{}, newLimits(nil), log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +202,7 @@ func TestHandlerRefusesClassWithoutRule(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	lim := limits{limiter: ratelimit.New(nil)}
 
-	_, err := newHandler(fakeDB{}, identity.New(nil, fakeAuditor{}, log, identity.Options{}), newCatalogue(nil, fakeAuditor{}, log, testRenderer(false)), testRenderer(false), fakeAuditor{}, lim, log)
+	_, err := newHandler(fakeDB{}, newModules(nil, identity.New(nil, fakeAuditor{}, log, identity.Options{}), fakeAuditor{}, log, testRenderer(false)), testRenderer(false), fakeAuditor{}, lim, log)
 	if err == nil || !strings.Contains(err.Error(), "has no rule") {
 		t.Errorf("newHandler() error = %v, want a missing-rule error", err)
 	}

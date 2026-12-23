@@ -118,3 +118,14 @@ func (w *statusWriter) Write(b []byte) (int, error) {
 
 // Unwrap lets http.ResponseController reach the underlying writer.
 func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+// NoStore sends Cache-Control: no-store unless the handler sets its own,
+// so responses that carry personal details, such as student records in
+// JSON, are not kept by browsers or proxies (ADR 0012). Handlers that serve
+// cacheable assets set Cache-Control themselves.
+func NoStore(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		next.ServeHTTP(w, r)
+	})
+}

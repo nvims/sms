@@ -11,13 +11,18 @@ const (
 	RoleAdministrator = "administrator"
 	// RoleCatalogueManager maintains the catalogue of training products.
 	RoleCatalogueManager = "catalogue_manager"
+	// RoleStudentViewer looks students up, for example a trainer. It never
+	// grants sensitive details (ADR 0012).
+	RoleStudentViewer = "student_viewer"
+	// RoleStudentOfficer adds and changes student records.
+	RoleStudentOfficer = "student_officer"
 )
 
 // Permissions. Operations require them through x-permission in the OpenAPI
 // contract.
 //
-// The catalogue's permissions are spelt out here rather than imported, so
-// identity does not depend on the catalogue module. A test checks every
+// The catalogue's and students module's permissions are spelt out here
+// rather than imported, so identity does not depend on those modules. A test checks every
 // permission in the contract is granted by some role.
 const (
 	PermUsersRead   = "identity:users:read"
@@ -25,11 +30,18 @@ const (
 
 	PermCatalogueRead   = "catalogue:read"
 	PermCatalogueManage = "catalogue:manage"
+
+	PermStudentsRead   = "students:read"
+	PermStudentsManage = "students:manage"
 )
 
 var rolePermissions = map[string][]string{
-	RoleAdministrator:    {PermUsersRead, PermRolesManage, PermCatalogueRead, PermCatalogueManage},
+	RoleAdministrator: {
+		PermUsersRead, PermRolesManage, PermCatalogueRead, PermCatalogueManage, PermStudentsRead, PermStudentsManage,
+	},
 	RoleCatalogueManager: {PermCatalogueRead, PermCatalogueManage},
+	RoleStudentViewer:    {PermStudentsRead},
+	RoleStudentOfficer:   {PermStudentsRead, PermStudentsManage},
 }
 
 // GrantedPermissions lists every permission some role grants, sorted.

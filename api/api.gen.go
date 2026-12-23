@@ -26,16 +26,16 @@ import (
 
 // Defines values for CatalogueCheckSeverity.
 const (
-	NeededUnlessListed CatalogueCheckSeverity = "needed_unless_listed"
-	Warning            CatalogueCheckSeverity = "warning"
+	CatalogueCheckSeverityNeededUnlessListed CatalogueCheckSeverity = "needed_unless_listed"
+	CatalogueCheckSeverityWarning            CatalogueCheckSeverity = "warning"
 )
 
 // Valid indicates whether the value is a known member of the CatalogueCheckSeverity enum.
 func (e CatalogueCheckSeverity) Valid() bool {
 	switch e {
-	case NeededUnlessListed:
+	case CatalogueCheckSeverityNeededUnlessListed:
 		return true
-	case Warning:
+	case CatalogueCheckSeverityWarning:
 		return true
 	default:
 		return false
@@ -171,6 +171,72 @@ func (e HealthStatus) Valid() bool {
 	case Ok:
 		return true
 	case Unavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StudentCheckSeverity.
+const (
+	StudentCheckSeverityNeededLater StudentCheckSeverity = "needed_later"
+	StudentCheckSeverityWarning     StudentCheckSeverity = "warning"
+)
+
+// Valid indicates whether the value is a known member of the StudentCheckSeverity enum.
+func (e StudentCheckSeverity) Valid() bool {
+	switch e {
+	case StudentCheckSeverityNeededLater:
+		return true
+	case StudentCheckSeverityWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StudentDateOfBirthAccuracy.
+const (
+	YearMonthDay  StudentDateOfBirthAccuracy = "year_month_day"
+	YearMonthOnly StudentDateOfBirthAccuracy = "year_month_only"
+	YearOnly      StudentDateOfBirthAccuracy = "year_only"
+)
+
+// Valid indicates whether the value is a known member of the StudentDateOfBirthAccuracy enum.
+func (e StudentDateOfBirthAccuracy) Valid() bool {
+	switch e {
+	case YearMonthDay:
+		return true
+	case YearMonthOnly:
+		return true
+	case YearOnly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StudentGender.
+const (
+	DifferentTerm     StudentGender = "different_term"
+	Female            StudentGender = "female"
+	Male              StudentGender = "male"
+	NonBinary         StudentGender = "non_binary"
+	PreferNotToAnswer StudentGender = "prefer_not_to_answer"
+)
+
+// Valid indicates whether the value is a known member of the StudentGender enum.
+func (e StudentGender) Valid() bool {
+	switch e {
+	case DifferentTerm:
+		return true
+	case Female:
+		return true
+	case Male:
+		return true
+	case NonBinary:
+		return true
+	case PreferNotToAnswer:
 		return true
 	default:
 		return false
@@ -399,6 +465,143 @@ type Me struct {
 	UserId      openapi_types.UUID `json:"user_id"`
 }
 
+// Student defines model for Student.
+type Student struct {
+	CreatedAt time.Time `json:"created_at"`
+
+	// Details The details staff maintain, named after the VET Information
+	// Standard. Fields left out are not recorded. A first given name or
+	// family name is required.
+	Details StudentDetails `json:"details"`
+
+	// Id Student UID (DESH0045). Never changes.
+	Id        openapi_types.UUID `json:"id"`
+	UpdatedAt time.Time          `json:"updated_at"`
+}
+
+// StudentCheck Something to review before reporting to STARS.
+type StudentCheck struct {
+	Field   string `json:"field"`
+	Message string `json:"message"`
+
+	// Rule The VET Information Standard rule, such as BRDG00199.
+	Rule string `json:"rule"`
+
+	// Severity warning - a STARS warning or data quality rule.
+	// needed_later - needed before the student completes, not to start.
+	Severity StudentCheckSeverity `json:"severity"`
+
+	// Students For a possible duplicate, the other students. Otherwise empty.
+	Students []StudentRef `json:"students"`
+}
+
+// StudentCheckSeverity warning - a STARS warning or data quality rule.
+// needed_later - needed before the student completes, not to start.
+type StudentCheckSeverity string
+
+// StudentDateOfBirthAccuracy Date of birth accuracy code (DESH0044).
+type StudentDateOfBirthAccuracy string
+
+// StudentDetail defines model for StudentDetail.
+type StudentDetail struct {
+	Checks  []StudentCheck `json:"checks"`
+	Student Student        `json:"student"`
+}
+
+// StudentDetails The details staff maintain, named after the VET Information
+// Standard. Fields left out are not recorded. A first given name or
+// family name is required.
+type StudentDetails struct {
+	// DateOfBirth Date of birth (DESH0002). Needs date_of_birth_accuracy.
+	DateOfBirth *openapi_types.Date `json:"date_of_birth,omitempty"`
+
+	// DateOfBirthAccuracy Date of birth accuracy code (DESH0044).
+	DateOfBirthAccuracy *StudentDateOfBirthAccuracy `json:"date_of_birth_accuracy,omitempty"`
+
+	// EmailPrimary Email address primary (DELN0009).
+	EmailPrimary *string `json:"email_primary,omitempty"`
+
+	// EmailSecondary Email address secondary (DELN0033).
+	EmailSecondary *string `json:"email_secondary,omitempty"`
+
+	// FamilyName Family name (DESH0009).
+	FamilyName *string `json:"family_name,omitempty"`
+
+	// FirstGivenName First given name (DESH0010).
+	FirstGivenName *string `json:"first_given_name,omitempty"`
+
+	// Gender Gender (DESH0011): female (woman or female), male (man or male),
+	// non_binary, different_term (I use a different term) or
+	// prefer_not_to_answer.
+	Gender *StudentGender `json:"gender,omitempty"`
+
+	// HomePhone Home telephone number (DELN0031_01).
+	HomePhone *string `json:"home_phone,omitempty"`
+
+	// MobilePhone Mobile telephone number (DELN0031_02).
+	MobilePhone *string `json:"mobile_phone,omitempty"`
+
+	// OtherGivenName Other given name (DESH0019). Needs a first given name.
+	OtherGivenName *string `json:"other_given_name,omitempty"`
+
+	// PersonTitle Person title (DESH0021).
+	PersonTitle *string `json:"person_title,omitempty"`
+
+	// StudentIdentifier Student identifier (DESH0030_02), up to 10 characters. Assigned when left out of a new student.
+	StudentIdentifier *string `json:"student_identifier,omitempty"`
+
+	// Usi Unique student identifier (DESH0030_06), 10 letters and digits.
+	Usi *string `json:"usi,omitempty"`
+
+	// UsiExempt An individual exemption from the Student Identifiers Registrar,
+	// reported to STARS as INDIV. Staff must have sighted the
+	// exemption letter. The USI is then left out.
+	UsiExempt bool `json:"usi_exempt"`
+
+	// WorkPhone Work telephone number (DELN0031_03).
+	WorkPhone *string `json:"work_phone,omitempty"`
+}
+
+// StudentForm The add and edit forms. Blank fields are not recorded; a blank
+// student identifier on the add form has one assigned. date_of_birth
+// is YYYY-MM-DD. usi_exempt is present when ticked.
+type StudentForm struct {
+	DateOfBirth         *string `json:"date_of_birth,omitempty"`
+	DateOfBirthAccuracy *string `json:"date_of_birth_accuracy,omitempty"`
+	EmailPrimary        *string `json:"email_primary,omitempty"`
+	EmailSecondary      *string `json:"email_secondary,omitempty"`
+	FamilyName          *string `json:"family_name,omitempty"`
+	FirstGivenName      *string `json:"first_given_name,omitempty"`
+	Gender              *string `json:"gender,omitempty"`
+	HomePhone           *string `json:"home_phone,omitempty"`
+	MobilePhone         *string `json:"mobile_phone,omitempty"`
+	OtherGivenName      *string `json:"other_given_name,omitempty"`
+	PersonTitle         *string `json:"person_title,omitempty"`
+	StudentIdentifier   *string `json:"student_identifier,omitempty"`
+	Usi                 *string `json:"usi,omitempty"`
+	UsiExempt           *string `json:"usi_exempt,omitempty"`
+	WorkPhone           *string `json:"work_phone,omitempty"`
+}
+
+// StudentGender Gender (DESH0011): female (woman or female), male (man or male),
+// non_binary, different_term (I use a different term) or
+// prefer_not_to_answer.
+type StudentGender string
+
+// StudentList defines model for StudentList.
+type StudentList struct {
+	Students []Student `json:"students"`
+
+	// Truncated More students matched than were returned. Narrow the search.
+	Truncated bool `json:"truncated"`
+}
+
+// StudentRef Another student, without their personal details.
+type StudentRef struct {
+	Id                openapi_types.UUID `json:"id"`
+	StudentIdentifier string             `json:"student_identifier"`
+}
+
 // ValidationError defines model for ValidationError.
 type ValidationError struct {
 	Error string `json:"error"`
@@ -439,6 +642,12 @@ type CatalogueQuery = string
 // CatalogueSubjectID defines model for CatalogueSubjectID.
 type CatalogueSubjectID = openapi_types.UUID
 
+// StudentID defines model for StudentID.
+type StudentID = openapi_types.UUID
+
+// StudentQuery defines model for StudentQuery.
+type StudentQuery = string
+
 // ListCatalogueProductsParams defines parameters for ListCatalogueProducts.
 type ListCatalogueProductsParams struct {
 	Kind *CatalogueKind `form:"kind,omitempty" json:"kind,omitempty"`
@@ -448,6 +657,12 @@ type ListCatalogueProductsParams struct {
 
 	// IncludeInactive Also list products the RTO no longer offers.
 	IncludeInactive *CatalogueIncludeInactive `form:"include_inactive,omitempty" json:"include_inactive,omitempty"`
+}
+
+// ListStudentsParams defines parameters for ListStudents.
+type ListStudentsParams struct {
+	// Q Part of a name or student identifier, or a whole USI, case ignored.
+	Q *StudentQuery `form:"q,omitempty" json:"q,omitempty"`
 }
 
 // GetAssetParamsName defines parameters for GetAsset.
@@ -500,6 +715,12 @@ type GetCatalogueNewPageParams struct {
 	Kind *CatalogueKind `form:"kind,omitempty" json:"kind,omitempty"`
 }
 
+// GetStudentsPageParams defines parameters for GetStudentsPage.
+type GetStudentsPageParams struct {
+	// Q Part of a name or student identifier, or a whole USI, case ignored.
+	Q *StudentQuery `form:"q,omitempty" json:"q,omitempty"`
+}
+
 // CreateCatalogueProductJSONRequestBody defines body for CreateCatalogueProduct for application/json ContentType.
 type CreateCatalogueProductJSONRequestBody = CatalogueNewProduct
 
@@ -508,6 +729,12 @@ type UpdateCatalogueProductJSONRequestBody = CatalogueProductDetails
 
 // PutCatalogueProgramSubjectJSONRequestBody defines body for PutCatalogueProgramSubject for application/json ContentType.
 type PutCatalogueProgramSubjectJSONRequestBody = CatalogueProgramSubject
+
+// CreateStudentJSONRequestBody defines body for CreateStudent for application/json ContentType.
+type CreateStudentJSONRequestBody = StudentDetails
+
+// UpdateStudentJSONRequestBody defines body for UpdateStudent for application/json ContentType.
+type UpdateStudentJSONRequestBody = StudentDetails
 
 // PostBreakGlassEnrolFinishJSONRequestBody defines body for PostBreakGlassEnrolFinish for application/json ContentType.
 type PostBreakGlassEnrolFinishJSONRequestBody = WebAuthnCredential
@@ -526,6 +753,12 @@ type PostCatalogueEditPageFormdataRequestBody = CatalogueProductForm
 
 // PostCatalogueSubjectPageFormdataRequestBody defines body for PostCatalogueSubjectPage for application/x-www-form-urlencoded ContentType.
 type PostCatalogueSubjectPageFormdataRequestBody = CatalogueSubjectForm
+
+// PostStudentNewPageFormdataRequestBody defines body for PostStudentNewPage for application/x-www-form-urlencoded ContentType.
+type PostStudentNewPageFormdataRequestBody = StudentForm
+
+// PostStudentEditPageFormdataRequestBody defines body for PostStudentEditPage for application/x-www-form-urlencoded ContentType.
+type PostStudentEditPageFormdataRequestBody = StudentForm
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -550,6 +783,18 @@ type ServerInterface interface {
 	// PutCatalogueProgramSubject Add a subject to a program, or change whether it is core
 	// (PUT /api/catalogue/products/{id}/subjects/{subjectId})
 	PutCatalogueProgramSubject(w http.ResponseWriter, r *http.Request, id CatalogueProductID, subjectId CatalogueSubjectID)
+	// ListStudents List or search students
+	// (GET /api/students)
+	ListStudents(w http.ResponseWriter, r *http.Request, params ListStudentsParams)
+	// CreateStudent Add a student
+	// (POST /api/students)
+	CreateStudent(w http.ResponseWriter, r *http.Request)
+	// GetStudent A student, with the checks on their data
+	// (GET /api/students/{id})
+	GetStudent(w http.ResponseWriter, r *http.Request, id StudentID)
+	// UpdateStudent Replace a student's details
+	// (PUT /api/students/{id})
+	UpdateStudent(w http.ResponseWriter, r *http.Request, id StudentID)
 	// GetAsset The shared stylesheet and script used by every page
 	// (GET /assets/{name})
 	GetAsset(w http.ResponseWriter, r *http.Request, name GetAssetParamsName)
@@ -616,6 +861,24 @@ type ServerInterface interface {
 	// GetReadyz Readiness probe
 	// (GET /readyz)
 	GetReadyz(w http.ResponseWriter, r *http.Request)
+	// GetStudentsPage Students page
+	// (GET /students)
+	GetStudentsPage(w http.ResponseWriter, r *http.Request, params GetStudentsPageParams)
+	// GetStudentNewPage Form to add a student
+	// (GET /students/new)
+	GetStudentNewPage(w http.ResponseWriter, r *http.Request)
+	// PostStudentNewPage Add a student from the form
+	// (POST /students/new)
+	PostStudentNewPage(w http.ResponseWriter, r *http.Request)
+	// GetStudentPage A student's page
+	// (GET /students/{id})
+	GetStudentPage(w http.ResponseWriter, r *http.Request, id StudentID)
+	// GetStudentEditPage Form to change a student
+	// (GET /students/{id}/edit)
+	GetStudentEditPage(w http.ResponseWriter, r *http.Request, id StudentID)
+	// PostStudentEditPage Change a student from the form
+	// (POST /students/{id}/edit)
+	PostStudentEditPage(w http.ResponseWriter, r *http.Request, id StudentID)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -827,6 +1090,105 @@ func (siw *ServerInterfaceWrapper) PutCatalogueProgramSubject(w http.ResponseWri
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PutCatalogueProgramSubject(w, r, id, subjectId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListStudents operation middleware
+func (siw *ServerInterfaceWrapper) ListStudents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListStudentsParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListStudents(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateStudent operation middleware
+func (siw *ServerInterfaceWrapper) CreateStudent(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateStudent(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetStudent operation middleware
+func (siw *ServerInterfaceWrapper) GetStudent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id StudentID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStudent(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateStudent operation middleware
+func (siw *ServerInterfaceWrapper) UpdateStudent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id StudentID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateStudent(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1424,6 +1786,145 @@ func (siw *ServerInterfaceWrapper) GetReadyz(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetStudentsPage operation middleware
+func (siw *ServerInterfaceWrapper) GetStudentsPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetStudentsPageParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStudentsPage(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetStudentNewPage operation middleware
+func (siw *ServerInterfaceWrapper) GetStudentNewPage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStudentNewPage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostStudentNewPage operation middleware
+func (siw *ServerInterfaceWrapper) PostStudentNewPage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostStudentNewPage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetStudentPage operation middleware
+func (siw *ServerInterfaceWrapper) GetStudentPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id StudentID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStudentPage(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetStudentEditPage operation middleware
+func (siw *ServerInterfaceWrapper) GetStudentEditPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id StudentID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStudentEditPage(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostStudentEditPage operation middleware
+func (siw *ServerInterfaceWrapper) PostStudentEditPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id StudentID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostStudentEditPage(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -1573,6 +2074,16 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/catalogue/{id}/edit", wrapper.PostCatalogueEditPage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/catalogue/{id}/subjects", wrapper.PostCatalogueSubjectPage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/catalogue/{id}/subjects/{subjectId}/remove", wrapper.PostCatalogueSubjectRemovePage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/students", wrapper.ListStudents)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/students", wrapper.CreateStudent)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/students/{id}", wrapper.GetStudent)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/students/{id}", wrapper.UpdateStudent)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/students", wrapper.GetStudentsPage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/students/new", wrapper.GetStudentNewPage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/students/new", wrapper.PostStudentNewPage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/students/{id}", wrapper.GetStudentPage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/students/{id}/edit", wrapper.GetStudentEditPage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/students/{id}/edit", wrapper.PostStudentEditPage)
 
 	return m
 }
@@ -1866,6 +2377,209 @@ func (response PutCatalogueProgramSubject404JSONResponse) VisitPutCatalogueProgr
 type PutCatalogueProgramSubject422JSONResponse ValidationError
 
 func (response PutCatalogueProgramSubject422JSONResponse) VisitPutCatalogueProgramSubjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListStudentsRequestObject struct {
+	Params ListStudentsParams
+}
+
+type ListStudentsResponseObject interface {
+	VisitListStudentsResponse(w http.ResponseWriter) error
+}
+
+type ListStudents200JSONResponse StudentList
+
+func (response ListStudents200JSONResponse) VisitListStudentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListStudents422JSONResponse ValidationError
+
+func (response ListStudents422JSONResponse) VisitListStudentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStudentRequestObject struct {
+	Body *CreateStudentJSONRequestBody
+}
+
+type CreateStudentResponseObject interface {
+	VisitCreateStudentResponse(w http.ResponseWriter) error
+}
+
+type CreateStudent201ResponseHeaders struct {
+	Location *string
+}
+
+type CreateStudent201JSONResponse struct {
+	Body    Student
+	Headers CreateStudent201ResponseHeaders
+}
+
+func (response CreateStudent201JSONResponse) VisitCreateStudentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStudent409JSONResponse Error
+
+func (response CreateStudent409JSONResponse) VisitCreateStudentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateStudent422JSONResponse ValidationError
+
+func (response CreateStudent422JSONResponse) VisitCreateStudentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStudentRequestObject struct {
+	Id StudentID `json:"id"`
+}
+
+type GetStudentResponseObject interface {
+	VisitGetStudentResponse(w http.ResponseWriter) error
+}
+
+type GetStudent200JSONResponse StudentDetail
+
+func (response GetStudent200JSONResponse) VisitGetStudentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStudent404JSONResponse Error
+
+func (response GetStudent404JSONResponse) VisitGetStudentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStudentRequestObject struct {
+	Id   StudentID `json:"id"`
+	Body *UpdateStudentJSONRequestBody
+}
+
+type UpdateStudentResponseObject interface {
+	VisitUpdateStudentResponse(w http.ResponseWriter) error
+}
+
+type UpdateStudent200JSONResponse Student
+
+func (response UpdateStudent200JSONResponse) VisitUpdateStudentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStudent404JSONResponse Error
+
+func (response UpdateStudent404JSONResponse) VisitUpdateStudentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStudent409JSONResponse Error
+
+func (response UpdateStudent409JSONResponse) VisitUpdateStudentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateStudent422JSONResponse ValidationError
+
+func (response UpdateStudent422JSONResponse) VisitUpdateStudentResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -3001,6 +3715,278 @@ func (response GetReadyz503JSONResponse) VisitGetReadyzResponse(w http.ResponseW
 	return err
 }
 
+type GetStudentsPageRequestObject struct {
+	Params GetStudentsPageParams
+}
+
+type GetStudentsPageResponseObject interface {
+	VisitGetStudentsPageResponse(w http.ResponseWriter) error
+}
+
+type GetStudentsPage200TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetStudentsPage200TexthtmlResponse) VisitGetStudentsPageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetStudentNewPageRequestObject struct {
+}
+
+type GetStudentNewPageResponseObject interface {
+	VisitGetStudentNewPageResponse(w http.ResponseWriter) error
+}
+
+type GetStudentNewPage200TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetStudentNewPage200TexthtmlResponse) VisitGetStudentNewPageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type PostStudentNewPageRequestObject struct {
+	Body *PostStudentNewPageFormdataRequestBody
+}
+
+type PostStudentNewPageResponseObject interface {
+	VisitPostStudentNewPageResponse(w http.ResponseWriter) error
+}
+
+type PostStudentNewPage303ResponseHeaders struct {
+	Location *string
+}
+
+type PostStudentNewPage303Response struct {
+	Headers PostStudentNewPage303ResponseHeaders
+}
+
+func (response PostStudentNewPage303Response) VisitPostStudentNewPageResponse(w http.ResponseWriter) error {
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	w.WriteHeader(303)
+	return nil
+}
+
+type PostStudentNewPage422TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response PostStudentNewPage422TexthtmlResponse) VisitPostStudentNewPageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(422)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetStudentPageRequestObject struct {
+	Id StudentID `json:"id"`
+}
+
+type GetStudentPageResponseObject interface {
+	VisitGetStudentPageResponse(w http.ResponseWriter) error
+}
+
+type GetStudentPage200TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetStudentPage200TexthtmlResponse) VisitGetStudentPageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetStudentPage404TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetStudentPage404TexthtmlResponse) VisitGetStudentPageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(404)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetStudentEditPageRequestObject struct {
+	Id StudentID `json:"id"`
+}
+
+type GetStudentEditPageResponseObject interface {
+	VisitGetStudentEditPageResponse(w http.ResponseWriter) error
+}
+
+type GetStudentEditPage200TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetStudentEditPage200TexthtmlResponse) VisitGetStudentEditPageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetStudentEditPage404TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response GetStudentEditPage404TexthtmlResponse) VisitGetStudentEditPageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(404)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type PostStudentEditPageRequestObject struct {
+	Id   StudentID `json:"id"`
+	Body *PostStudentEditPageFormdataRequestBody
+}
+
+type PostStudentEditPageResponseObject interface {
+	VisitPostStudentEditPageResponse(w http.ResponseWriter) error
+}
+
+type PostStudentEditPage303ResponseHeaders struct {
+	Location *string
+}
+
+type PostStudentEditPage303Response struct {
+	Headers PostStudentEditPage303ResponseHeaders
+}
+
+func (response PostStudentEditPage303Response) VisitPostStudentEditPageResponse(w http.ResponseWriter) error {
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	w.WriteHeader(303)
+	return nil
+}
+
+type PostStudentEditPage404TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response PostStudentEditPage404TexthtmlResponse) VisitPostStudentEditPageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(404)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type PostStudentEditPage422TexthtmlResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response PostStudentEditPage422TexthtmlResponse) VisitPostStudentEditPageResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/html")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(422)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetHome Home page
@@ -3024,6 +4010,18 @@ type StrictServerInterface interface {
 	// PutCatalogueProgramSubject Add a subject to a program, or change whether it is core
 	// (PUT /api/catalogue/products/{id}/subjects/{subjectId})
 	PutCatalogueProgramSubject(ctx context.Context, request PutCatalogueProgramSubjectRequestObject) (PutCatalogueProgramSubjectResponseObject, error)
+	// ListStudents List or search students
+	// (GET /api/students)
+	ListStudents(ctx context.Context, request ListStudentsRequestObject) (ListStudentsResponseObject, error)
+	// CreateStudent Add a student
+	// (POST /api/students)
+	CreateStudent(ctx context.Context, request CreateStudentRequestObject) (CreateStudentResponseObject, error)
+	// GetStudent A student, with the checks on their data
+	// (GET /api/students/{id})
+	GetStudent(ctx context.Context, request GetStudentRequestObject) (GetStudentResponseObject, error)
+	// UpdateStudent Replace a student's details
+	// (PUT /api/students/{id})
+	UpdateStudent(ctx context.Context, request UpdateStudentRequestObject) (UpdateStudentResponseObject, error)
 	// GetAsset The shared stylesheet and script used by every page
 	// (GET /assets/{name})
 	GetAsset(ctx context.Context, request GetAssetRequestObject) (GetAssetResponseObject, error)
@@ -3090,6 +4088,24 @@ type StrictServerInterface interface {
 	// GetReadyz Readiness probe
 	// (GET /readyz)
 	GetReadyz(ctx context.Context, request GetReadyzRequestObject) (GetReadyzResponseObject, error)
+	// GetStudentsPage Students page
+	// (GET /students)
+	GetStudentsPage(ctx context.Context, request GetStudentsPageRequestObject) (GetStudentsPageResponseObject, error)
+	// GetStudentNewPage Form to add a student
+	// (GET /students/new)
+	GetStudentNewPage(ctx context.Context, request GetStudentNewPageRequestObject) (GetStudentNewPageResponseObject, error)
+	// PostStudentNewPage Add a student from the form
+	// (POST /students/new)
+	PostStudentNewPage(ctx context.Context, request PostStudentNewPageRequestObject) (PostStudentNewPageResponseObject, error)
+	// GetStudentPage A student's page
+	// (GET /students/{id})
+	GetStudentPage(ctx context.Context, request GetStudentPageRequestObject) (GetStudentPageResponseObject, error)
+	// GetStudentEditPage Form to change a student
+	// (GET /students/{id}/edit)
+	GetStudentEditPage(ctx context.Context, request GetStudentEditPageRequestObject) (GetStudentEditPageResponseObject, error)
+	// PostStudentEditPage Change a student from the form
+	// (POST /students/{id}/edit)
+	PostStudentEditPage(ctx context.Context, request PostStudentEditPageRequestObject) (PostStudentEditPageResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -3328,6 +4344,122 @@ func (sh *strictHandler) PutCatalogueProgramSubject(w http.ResponseWriter, r *ht
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PutCatalogueProgramSubjectResponseObject); ok {
 		if err := validResponse.VisitPutCatalogueProgramSubjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListStudents operation middleware
+func (sh *strictHandler) ListStudents(w http.ResponseWriter, r *http.Request, params ListStudentsParams) {
+	var request ListStudentsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListStudents(ctx, request.(ListStudentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListStudents")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListStudentsResponseObject); ok {
+		if err := validResponse.VisitListStudentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateStudent operation middleware
+func (sh *strictHandler) CreateStudent(w http.ResponseWriter, r *http.Request) {
+	var request CreateStudentRequestObject
+
+	var body CreateStudentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateStudent(ctx, request.(CreateStudentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateStudent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateStudentResponseObject); ok {
+		if err := validResponse.VisitCreateStudentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetStudent operation middleware
+func (sh *strictHandler) GetStudent(w http.ResponseWriter, r *http.Request, id StudentID) {
+	var request GetStudentRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetStudent(ctx, request.(GetStudentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetStudent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetStudentResponseObject); ok {
+		if err := validResponse.VisitGetStudentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateStudent operation middleware
+func (sh *strictHandler) UpdateStudent(w http.ResponseWriter, r *http.Request, id StudentID) {
+	var request UpdateStudentRequestObject
+
+	request.Id = id
+
+	var body UpdateStudentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateStudent(ctx, request.(UpdateStudentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateStudent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateStudentResponseObject); ok {
+		if err := validResponse.VisitUpdateStudentResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -3944,104 +5076,301 @@ func (sh *strictHandler) GetReadyz(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// GetStudentsPage operation middleware
+func (sh *strictHandler) GetStudentsPage(w http.ResponseWriter, r *http.Request, params GetStudentsPageParams) {
+	var request GetStudentsPageRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetStudentsPage(ctx, request.(GetStudentsPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetStudentsPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetStudentsPageResponseObject); ok {
+		if err := validResponse.VisitGetStudentsPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetStudentNewPage operation middleware
+func (sh *strictHandler) GetStudentNewPage(w http.ResponseWriter, r *http.Request) {
+	var request GetStudentNewPageRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetStudentNewPage(ctx, request.(GetStudentNewPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetStudentNewPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetStudentNewPageResponseObject); ok {
+		if err := validResponse.VisitGetStudentNewPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostStudentNewPage operation middleware
+func (sh *strictHandler) PostStudentNewPage(w http.ResponseWriter, r *http.Request) {
+	var request PostStudentNewPageRequestObject
+
+	if err := r.ParseForm(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode formdata: %w", err))
+		return
+	}
+	var body PostStudentNewPageFormdataRequestBody
+	if err := runtime.BindForm(&body, r.Form, nil, nil); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't bind formdata: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostStudentNewPage(ctx, request.(PostStudentNewPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostStudentNewPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostStudentNewPageResponseObject); ok {
+		if err := validResponse.VisitPostStudentNewPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetStudentPage operation middleware
+func (sh *strictHandler) GetStudentPage(w http.ResponseWriter, r *http.Request, id StudentID) {
+	var request GetStudentPageRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetStudentPage(ctx, request.(GetStudentPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetStudentPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetStudentPageResponseObject); ok {
+		if err := validResponse.VisitGetStudentPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetStudentEditPage operation middleware
+func (sh *strictHandler) GetStudentEditPage(w http.ResponseWriter, r *http.Request, id StudentID) {
+	var request GetStudentEditPageRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetStudentEditPage(ctx, request.(GetStudentEditPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetStudentEditPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetStudentEditPageResponseObject); ok {
+		if err := validResponse.VisitGetStudentEditPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostStudentEditPage operation middleware
+func (sh *strictHandler) PostStudentEditPage(w http.ResponseWriter, r *http.Request, id StudentID) {
+	var request PostStudentEditPageRequestObject
+
+	request.Id = id
+
+	if err := r.ParseForm(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode formdata: %w", err))
+		return
+	}
+	var body PostStudentEditPageFormdataRequestBody
+	if err := runtime.BindForm(&body, r.Form, nil, nil); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't bind formdata: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostStudentEditPage(ctx, request.(PostStudentEditPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostStudentEditPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostStudentEditPageResponseObject); ok {
+		if err := validResponse.VisitPostStudentEditPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"9y5ZzB+gSNPp/w0A",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
